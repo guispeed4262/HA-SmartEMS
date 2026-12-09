@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configure HA SmartEMS",
+        "description": "Read-only preview. Select the existing Huawei Solar sensor entities; no commands will be sent.",
+        "data": {
+          "pv_1": "PV DC input - inverter 1",
+          "pv_2": "PV DC input - inverter 2",
+          "battery_power": "Battery charge/discharge power",
+          "grid_power": "Grid signed active power",
+          "battery_soc": "Battery state of charge"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "SmartEMS is already configured."
+    }
+  }
+}
