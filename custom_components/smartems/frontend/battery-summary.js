@@ -1,4 +1,4 @@
-import { reading } from "./energy-flow.js?v=7.1.6";
+import { reading } from "./energy-flow.js?v=7.1.8";
 
 const percent = new Intl.NumberFormat("fr-BE", { maximumFractionDigits: 1 });
 const power = new Intl.NumberFormat("fr-BE", { maximumFractionDigits: 3 });

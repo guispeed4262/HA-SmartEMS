@@ -40,9 +40,10 @@ class SmartEMSEnergyFlow extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" }).innerHTML = `
       <style>
-        ha-card{padding:14px 16px}
+        :host{display:flex}
+        ha-card{box-sizing:border-box;width:100%;display:flex;flex-direction:column;padding:14px 16px}
         h2{margin:0 0 10px;font-size:1.15rem;font-weight:600}
-        .flow{--solar:#a86a06;--storage:#07856c;--utility:#7862ce;--load:#147bb3;max-width:460px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(100px,auto));position:relative;align-items:center}
+        .flow{--solar:#a86a06;--storage:#07856c;--utility:#7862ce;--load:#147bb3;width:100%;max-width:460px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(100px,auto));position:relative;align-items:center}
         .pv{--flow-color:var(--solar)} .battery{--flow-color:var(--storage)}
         .grid{--flow-color:var(--utility)} .house{--flow-color:var(--load)}
         .links{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}

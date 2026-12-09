@@ -1,5 +1,5 @@
 import "./consumption-card.js?v=7.1.5";
-import "./battery-summary.js?v=7.1.6";
+import "./battery-summary.js?v=7.1.8";
 
 const inverterFields = {
   rendement: "Rendement", production_quotidienne: "Aujourd’hui",

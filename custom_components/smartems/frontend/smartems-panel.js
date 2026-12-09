@@ -1,6 +1,6 @@
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.7";
+import { showHuawei } from "./huawei-views.js?v=7.1.8";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -75,6 +75,7 @@ class SmartEMSPanel extends HTMLElement {
         }
         #huawei[data-view="overview"] > *{min-width:0}
         #huawei[data-view="overview"] > hui-tile-card{align-self:stretch}
+        @media(min-width:821px){#huawei[data-view="overview"] > smartems-energy-flow{align-self:stretch}}
         #huawei smartems-consumption-card{grid-area:consumption}
         @media(max-width:820px){
           #huawei[data-view="overview"]:not([hidden]){
