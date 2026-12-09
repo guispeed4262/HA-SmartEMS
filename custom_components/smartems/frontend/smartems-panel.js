@@ -1,6 +1,6 @@
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.5";
+import { showHuawei } from "./huawei-views.js?v=7.1.6";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -26,7 +26,10 @@ function localDate(value, zone) {
 class SmartEMSPanel extends HTMLElement {
   set hass(value) {
     this._hass = value;
-    for (const card of this.$("huawei")?.children || []) card.hass = value;
+    const cards = this.$("huawei")?.querySelectorAll(
+      ":scope > :not(.overview-production), :scope > .overview-production > *",
+    );
+    for (const card of cards || []) card.hass = value;
     if (this.isConnected && !this.timer) this.start();
   }
 
@@ -61,10 +64,11 @@ class SmartEMSPanel extends HTMLElement {
         nav a{color:var(--primary-color);padding:10px}
         nav button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color)}
         #huawei:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
-        smartems-consumption-card{grid-column:1/-1}
+        .overview-production{display:grid;gap:12px;min-width:0}
+        .overview-production:only-child{grid-column:1/-1}
         #huawei[data-view="roof"]:not([hidden]){grid-template-columns:minmax(0,1fr)}
-        #huawei[data-view="overview"]:not([hidden]){max-width:1240px;margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-        @media(max-width:700px){#huawei[data-view="overview"]:not([hidden]){grid-template-columns:minmax(0,1fr)}}
+        #huawei[data-view="overview"]:not([hidden]){max-width:1240px;margin-inline:auto;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:12px}
+        @media(max-width:820px){#huawei[data-view="overview"]:not([hidden]){grid-template-columns:minmax(0,1fr)}}
         small,#status{color:var(--secondary-text-color)}
         button,input,select{font:inherit;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:8px;padding:8px;min-height:40px;box-sizing:border-box}
         .date-navigation{display:inline-flex;align-items:center;gap:6px}

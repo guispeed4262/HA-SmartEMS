@@ -40,9 +40,9 @@ class SmartEMSEnergyFlow extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" }).innerHTML = `
       <style>
-        ha-card{padding:18px}
+        ha-card{padding:14px 16px}
         h2{margin:0 0 10px;font-size:1.15rem;font-weight:600}
-        .flow{--solar:#a86a06;--storage:#07856c;--utility:#7862ce;--load:#147bb3;max-width:460px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(112px,auto));position:relative;align-items:center}
+        .flow{--solar:#a86a06;--storage:#07856c;--utility:#7862ce;--load:#147bb3;max-width:460px;margin:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(100px,auto));position:relative;align-items:center}
         .pv{--flow-color:var(--solar)} .battery{--flow-color:var(--storage)}
         .grid{--flow-color:var(--utility)} .house{--flow-color:var(--load)}
         .links{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
@@ -54,8 +54,8 @@ class SmartEMSEnergyFlow extends HTMLElement {
         .chevrons path{stroke-width:2;offset-anchor:0 0;offset-rotate:auto;animation:travel var(--duration, 1.8s) linear infinite}
         @keyframes travel{0%{offset-distance:6%;opacity:0}15%,85%{opacity:1}100%{offset-distance:94%;opacity:0}}
         @media(prefers-reduced-motion:reduce){.chevrons path{animation:none;offset-distance:52%}}
-        .node{position:relative;justify-self:center;box-sizing:border-box;width:min(100%,108px);padding:7px 3px;text-align:center;border:1px solid var(--divider-color);border-top:3px solid var(--flow-color);border-radius:13px;background:var(--card-background-color,#fff);font-size:.875rem}
-        ha-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;color:var(--flow-color);background:color-mix(in srgb,var(--flow-color) 12%,transparent);--mdc-icon-size:19px}
+        .node{position:relative;justify-self:center;box-sizing:border-box;width:min(100%,108px);padding:5px 3px;text-align:center;border:1px solid var(--divider-color);border-top:3px solid var(--flow-color);border-radius:13px;background:var(--card-background-color,#fff);font-size:.875rem}
+        ha-icon{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:10px;color:var(--flow-color);background:color-mix(in srgb,var(--flow-color) 12%,transparent);--mdc-icon-size:19px}
         strong,span,small{display:block;overflow-wrap:anywhere}
         strong{font-size:.78rem;margin-block:3px}
         span{font-variant-numeric:tabular-nums;font-weight:650}

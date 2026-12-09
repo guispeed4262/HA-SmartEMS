@@ -1,5 +1,5 @@
 import "./consumption-card.js?v=7.1.5";
-import "./battery-summary.js?v=7.1.2";
+import "./battery-summary.js?v=7.1.6";
 
 const inverterFields = {
   rendement: "Rendement", production_quotidienne: "Aujourd’hui",
@@ -28,6 +28,7 @@ export async function showHuawei(panel, view) {
   const acTotal = ["sensor.solaire_puissance_totale", "sensor.pv_production_puissance_totale"].find(id => states[id]);
   const ac = rows([[config.ac_1, "Onduleur 1 · AC"], [config.ac_2, "Onduleur 2 · AC"]]);
   const cards = [];
+  let productionStack;
   if (view === "overview") {
     const totals = rows([
       [acTotal, "Production AC"], [config.actual_today, "Aujourd’hui"],
@@ -40,7 +41,10 @@ export async function showHuawei(panel, view) {
       cards: totals.map(entity => ({ type: "tile", ...entity })) });
     if (acTotal || ac.length) production.push({ type: "history-graph", title: "Production AC — 24 h",
       hours_to_show: 24, entities: acTotal ? [acTotal] : ac });
-    if (production.length) cards.push({ type: "vertical-stack", cards: production });
+    if (production.length) {
+      productionStack = { type: "vertical-stack", cards: production };
+      cards.push(productionStack);
+    }
 
     const meter = rows([[config.grid_power, "Puissance réseau (signée)"],
       [related(config.grid_power, "consommation"), "Import cumulé"],
@@ -83,7 +87,11 @@ export async function showHuawei(panel, view) {
     if (view === "overview") {
       const consumption = panel.consumptionCard ??= document.createElement("smartems-consumption-card");
       consumption.history = panel.data;
-      elements.push(consumption);
+      const column = document.createElement("div");
+      column.className = "overview-production";
+      if (productionStack) column.append(elements.shift());
+      column.append(consumption);
+      elements.unshift(column);
     }
     box.replaceChildren(...elements);
   } catch {
