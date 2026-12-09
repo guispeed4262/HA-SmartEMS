@@ -1,11 +1,11 @@
-# HA SmartEMS V7
+# HA SmartEMS 7.1
 
-Home Assistant custom integration for Huawei Solar, Solcast and Open-Meteo. The V7 beta runs in simulation. Huawei retains control of the battery during normal operation, Home Assistant restarts and outages.
+Home Assistant custom integration for Huawei Solar, Solcast and Open-Meteo. Version 7.1 runs in simulation. Huawei retains control of the battery during normal operation, Home Assistant restarts and outages.
 
 ## Installation HACS
 
 1. Dans **HACS → Dépôts personnalisés**, ajouter `https://github.com/guispeed4262/HA-SmartEMS`, catégorie **Intégration**.
-2. Télécharger la version de la branche `main` (V7 bêta) et redémarrer Home Assistant.
+2. Télécharger la version de la branche `main` (7.1.0) et redémarrer Home Assistant.
 3. Dans **Paramètres → Appareils et services → Ajouter une intégration**, sélectionner **HA SmartEMS**. Une installation SmartEMS existante se configure via ses options.
 4. Ouvrir **SmartEMS** dans la barre latérale avec un compte administrateur.
 

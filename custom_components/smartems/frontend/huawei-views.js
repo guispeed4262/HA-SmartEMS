@@ -1,4 +1,4 @@
-import "./energy-flow.js?v=7.0.0-beta.8";
+import "./energy-flow.js?v=7.1.0";
 
 const inverterFields = {
   rendement: "Rendement", production_quotidienne: "Aujourd’hui",
