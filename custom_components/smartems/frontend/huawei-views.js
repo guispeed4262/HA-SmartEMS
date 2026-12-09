@@ -1,3 +1,4 @@
+import "./daily-production-card.js?v=7.1.12";
 import "./grid-power-card.js?v=7.1.11";
 import "./consumption-card.js?v=7.1.5";
 import "./battery-summary.js?v=7.1.8";
@@ -37,8 +38,8 @@ export async function showHuawei(panel, view) {
   if (view === "overview") {
     if (config.grid_power) addOverviewCard("grid-power", {type: "custom:smartems-grid-power",
       entity: config.grid_power});
-    const [today] = rows([[config.actual_today, "Aujourd’hui"]]);
-    if (today) addOverviewCard("today", {type: "tile", ...today});
+    if (config.actual_today) addOverviewCard("today", {type: "custom:smartems-daily-production",
+      entity: config.actual_today});
     if (config.battery_soc || config.battery_power) addOverviewCard("battery", {
       type: "custom:smartems-battery-summary",
       level: config.battery_soc, batteryPower: config.battery_power,
