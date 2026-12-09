@@ -1,5 +1,5 @@
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js";
+import { showHuawei } from "./huawei-views.js?v=7.0.0-beta.3";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -60,6 +60,8 @@ class SmartEMSPanel extends HTMLElement {
         nav a{color:var(--primary-color);padding:10px}
         nav button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color)}
         #huawei:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
+        #huawei[data-view="overview"]:not([hidden]){max-width:1240px;margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        @media(max-width:700px){#huawei[data-view="overview"]:not([hidden]){grid-template-columns:minmax(0,1fr)}}
         small,#status{color:var(--secondary-text-color)}
         button,input,select{font:inherit;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:8px;padding:8px;min-height:40px;box-sizing:border-box}
         button{cursor:pointer} button:disabled{cursor:default;opacity:.5}
@@ -112,6 +114,7 @@ class SmartEMSPanel extends HTMLElement {
   showPage(page) {
     this.page = page;
     const forecast = page === "forecast";
+    this.$("huawei").dataset.view = page;
     this.$("huawei").hidden = forecast;
     this.$("forecast").hidden = !forecast;
     for (const button of this.shadowRoot.querySelectorAll("[data-page]")) {

@@ -32,17 +32,18 @@ export async function showHuawei(panel, view) {
       ["sensor.solaire_production_annuelle", "Cette année"],
       [cumulative, "Depuis installation"], ["sensor.solaire_optimiseurs_en_ligne", "Optimiseurs en ligne"],
     ]);
-    if (totals.length) cards.push({type: "grid", columns: 2, square: false,
-      cards: totals.map(entity => ({type:"tile", ...entity}))});
-    const meter = rows([[config.grid_power, "Puissance réseau signée"],
+    const production = [];
+    if (totals.length) production.push({ type: "grid", columns: 2, square: false,
+      cards: totals.map(entity => ({ type: "tile", ...entity })) });
+    if (acTotal || ac.length) production.push({ type: "history-graph", title: "Production AC — 24 h",
+      hours_to_show: 24, entities: acTotal ? [acTotal] : ac });
+    if (production.length) cards.push({ type: "vertical-stack", cards: production });
+
+    const meter = rows([[config.grid_power, "Puissance réseau (signée)"],
       [related(config.grid_power, "consommation"), "Import cumulé"],
       [related(config.grid_power, "exporte"), "Export cumulé"]]);
-    if (meter.length) cards.push({type:"entities", title:"Compteur Huawei", entities:meter});
-    const flows = rows([[config.pv_1, "Onduleur 1 · PV DC"], [config.pv_2, "Onduleur 2 · PV DC"],
-      [config.battery_power, "Charge / décharge batterie"], [config.battery_soc, "Batterie"]]);
-    if (flows.length) cards.push({type:"entities", title:"Flux actuels", entities:flows});
-    if (acTotal || ac.length) cards.push({type:"history-graph", title:"Production AC · 24 h",
-      hours_to_show:24, entities:acTotal ? [acTotal] : ac});
+    if (meter.length) cards.push({ type: "entities", title: "Compteur Huawei",
+      show_header_toggle: false, entities: meter });
   }
   if (view === "inverters") {
     for (const n of [1, 2]) {
