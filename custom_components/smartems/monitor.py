@@ -55,6 +55,19 @@ class Monitor(DataUpdateCoordinator):
         if isinstance(fresh, str):
             fresh = fresh.lower() == "true"
         series_key = "p50" if provider == "solcast" else provider
+        if provider == "solcast" and kind == "latest" and not series.get("p50") and self.config["legacy_import"]:
+            today = now.astimezone(zone).date().isoformat()
+            suffix = "aujourd_hui" if target == today else "demain"
+            legacy = self.hass.states.get(f"sensor.pv_solcast_historique_{suffix}")
+            if legacy and legacy.attributes.get("date_prevision") == target:
+                legacy_series = normalize(provider, legacy.attributes, zone)
+                if legacy_series.get("p50"):
+                    series = {key: {t: v for t, v in values.items()
+                                    if timestamp(t, zone).astimezone(zone).date().isoformat() == target}
+                              for key, values in legacy_series.items()}
+                    captured = timestamp(legacy.attributes.get("date_enregistrement"), zone) or legacy.last_updated
+                    total = quantity(legacy, ENERGY)
+                    fresh = legacy.attributes.get("fraicheur_ok")
         if total is None and not series.get(series_key):
             return
         if kind != "latest" and fresh is None:

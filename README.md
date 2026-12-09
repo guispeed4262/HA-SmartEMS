@@ -35,3 +35,9 @@ Les nouvelles captures sont conservées sur 365 jours. Les échantillons de puis
 ## Licence
 
 MIT pour HA SmartEMS. Apache ECharts 5.6.0 est distribué localement avec sa licence Apache 2.0 et son fichier NOTICE.
+
+### Retrouver les vues Huawei
+
+Le volet SmartEMS inclut **Vue générale**, **Onduleurs**, **Historique** et **Prévisions et simulation**. Les trois premières vues reprennent les capteurs existants et l’historique Recorder via les cartes Home Assistant. Elles utilisent les entités configurées et, lorsque ces entités existent, les compteurs d’énergie et diagnostics du tableau V6.1.
+
+Le tableau de bord Photovoltaïque d’origine reste disponible pour la carte Toiture et les autres cartes personnalisées. S’il est déclaré comme tableau distinct avec un titre contenant « Photovoltaïque », SmartEMS affiche un lien direct. Pour Solcast, l’import V6.1 permet de reprendre le détail de ses captures Aujourd’hui et Demain lorsque le cache Solcast ne fournit pas de série horaire.

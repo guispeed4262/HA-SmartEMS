@@ -1,6 +1,7 @@
 """Normalize provider and V6.1 forecast data to UTC hourly kWh."""
 import ast
 import json
+import re
 from datetime import datetime, timedelta, timezone
 
 from .engine import finite
@@ -42,6 +43,24 @@ def hourly(values, zone, scale=1):
     return result
 
 
+def solcast_rows(value, zone):
+    rows = structured(value)
+    if not isinstance(rows, str):
+        return rows
+    # Older template states serialize Python datetimes inside the list.
+    pattern = r"datetime\.datetime\((\d+(?:,\s*\d+){4,5}),\s*tzinfo=zoneinfo\.ZoneInfo\(key=['\"][^'\"]+['\"]\)\)"
+
+    def replace(match):
+        try:
+            dt = datetime(*map(int, match[1].split(",")))
+            parsed = timestamp(dt, zone)
+            return repr(parsed.isoformat()) if parsed else "None"
+        except ValueError:
+            return "None"
+
+    return structured(re.sub(pattern, replace, rows))
+
+
 def normalize(provider, attributes, zone):
     if provider == "open_meteo":
         return {"open_meteo": hourly(
@@ -49,7 +68,7 @@ def normalize(provider, attributes, zone):
             zone, 0.001,
         )}
     half = attributes.get("previsions_30min_kw") or attributes.get("detailedForecast")
-    values = structured(half or attributes.get("detailedHourly"))
+    values = solcast_rows(half or attributes.get("detailedHourly"), zone)
     result = {key: {} for key in ("p10", "p50", "p90")}
     if not isinstance(values, (tuple, list)):
         return result

@@ -46,6 +46,9 @@ def history(hass, connection, msg):
     connection.send_result(msg["id"], {
         **result, "today": dt_util.now().date().isoformat(),
         "zone": str(dt_util.DEFAULT_TIME_ZONE), "live": monitor.latest,
+        "sources": {key: monitor.config[key] for key in (
+            "pv_1", "pv_2", "ac_1", "ac_2", "grid_power", "actual_today", "battery_power", "battery_soc",
+        ) if monitor.config.get(key)},
     })
 
 
@@ -66,7 +69,7 @@ async def async_setup_entry(hass, entry):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
             sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
-            module_url=f"{STATIC}/smartems-panel.js?v=7.0.0-beta.1", require_admin=True,
+            module_url=f"{STATIC}/smartems-panel.js?v=7.0.0-beta.2", require_admin=True,
         )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:

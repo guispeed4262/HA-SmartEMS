@@ -54,6 +54,8 @@ class Archive:
         prior = forecasts.get(key)
         if prior and (prior["captured"] > captured or (kind != "latest" and fresh is False and prior.get("fresh") is not False)):
             return
+        if prior and any(prior["series"].values()) and not any(series.values()):
+            return
         forecasts[key] = {"captured": captured, "series": series, "total": total, "fresh": fresh}
 
     def query(self, target, kind):

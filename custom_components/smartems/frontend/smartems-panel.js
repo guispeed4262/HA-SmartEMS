@@ -1,4 +1,5 @@
 import "./vendor/echarts.min.js";
+import { showHuawei } from "./huawei-views.js";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -24,6 +25,7 @@ function localDate(value, zone) {
 class SmartEMSPanel extends HTMLElement {
   set hass(value) {
     this._hass = value;
+    for (const card of this.$("huawei")?.children || []) card.hass = value;
     if (this.isConnected && !this.timer) this.start();
   }
 
@@ -53,7 +55,11 @@ class SmartEMSPanel extends HTMLElement {
         .controls,.tiles{margin:16px 0}
         .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:stretch}
         article,section{padding:16px;border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color)}
-        article strong{display:block;font-size:20px;margin-top:8px}
+        article strong{display:block;font-size:clamp(16px,2vw,20px);margin-top:8px;overflow-wrap:anywhere}
+        nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+        nav a{color:var(--primary-color);padding:10px}
+        nav button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color)}
+        #huawei:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
         small,#status{color:var(--secondary-text-color)}
         button,input,select{font:inherit;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:8px;padding:8px;min-height:40px;box-sizing:border-box}
         button{cursor:pointer} button:disabled{cursor:default;opacity:.5}
@@ -65,6 +71,15 @@ class SmartEMSPanel extends HTMLElement {
       </style>
       <main>
         <header><div><button id="menu" aria-label="Ouvrir le menu Home Assistant">☰</button><h1>SmartEMS</h1></div><small>Simulation</small></header>
+        <nav aria-label="Vues SmartEMS">
+          <button data-page="overview">Vue générale</button>
+          <button data-page="inverters">Onduleurs</button>
+          <button data-page="history">Historique</button>
+          <button data-page="forecast" aria-pressed="true">Prévisions et simulation</button>
+          <a id="legacy-dashboard" hidden>Tableau photovoltaïque d’origine</a>
+        </nav>
+        <div id="huawei" hidden></div>
+        <div id="forecast">
         <div class="tiles" id="tiles"></div>
         <section>
           <div class="controls">
@@ -79,6 +94,7 @@ class SmartEMSPanel extends HTMLElement {
         </section>
         <section id="accuracy"></section>
         <section><details><summary>Journal des décisions simulées</summary><ul id="audit"></ul></details></section>
+        </div>
       </main>`;
     this.$("menu").onclick = () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
     this.$("today").onclick = () => this.choose(0);
@@ -86,16 +102,45 @@ class SmartEMSPanel extends HTMLElement {
     for (const id of ["date", "reference"]) this.$(id).onchange = () => this.load();
     for (const id of ["type", "view"]) this.$(id).onchange = () => this.plot();
     this.$("export").onclick = () => this.exportCsv();
+    for (const button of this.shadowRoot.querySelectorAll("[data-page]")) {
+      button.onclick = () => this.showPage(button.dataset.page);
+    }
   }
 
-  $(id) { return this.shadowRoot.getElementById(id); }
+  $(id) { return this.shadowRoot?.getElementById(id); }
+
+  showPage(page) {
+    this.page = page;
+    const forecast = page === "forecast";
+    this.$("huawei").hidden = forecast;
+    this.$("forecast").hidden = !forecast;
+    for (const button of this.shadowRoot.querySelectorAll("[data-page]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.page === page));
+    }
+    if (forecast) this.plot();
+    else showHuawei(this, page);
+  }
 
   start() {
+    this.findLegacyDashboard();
     if (!this.$("date").value) this.choose(0);
     else this.load();
     this.timer = setInterval(() => this.load(), 60_000);
     this.resize = new ResizeObserver(() => this.chart?.resize());
     this.resize.observe(this.$("chart"));
+  }
+
+  async findLegacyDashboard() {
+    try {
+      const dashboards = await this._hass.callWS({type:"lovelace/dashboards/list"});
+      const dashboard = dashboards.find(item => /photovolta[iï]que/i.test(item.title || ""));
+      if (!dashboard || !/^[a-z0-9_-]+$/i.test(dashboard.url_path || "")) return;
+      const link = this.$("legacy-dashboard");
+      link.href = "/" + dashboard.url_path;
+      link.hidden = false;
+    } catch {
+      // The original dashboard remains accessible through Home Assistant navigation.
+    }
   }
 
   choose(offset) {
@@ -116,9 +161,11 @@ class SmartEMSPanel extends HTMLElement {
         type: "smartems/history", date, reference: this.$("reference").value,
       });
       if (id !== this.request) return;
+      const firstLoad = !this.data;
       this.data = result;
       this.loadedDate = date;
-      this.plot();
+      if (firstLoad && this.page && this.page !== "forecast") showHuawei(this, this.page);
+      if (!this.page || this.page === "forecast") this.plot();
     } catch (error) {
       if (id !== this.request) return;
       this.data = null;
@@ -150,8 +197,12 @@ class SmartEMSPanel extends HTMLElement {
         : forecast.captured;
       return label + " · " + when + (forecast.fresh === false ? " · fraîcheur non confirmée" : "");
     });
+    const status = captures.join(" | ");
+    const missing = !power && !this.columns.includes("p50") && forecasts.solcast
+      ? "Détail horaire Solcast indisponible pour cette capture." : "";
     this.$("status").textContent = this.times.length
-      ? (power ? "" : captures.join(" | ")) : "Aucune série disponible pour cette date et cette vue.";
+      ? (power ? "" : [status, missing].filter(Boolean).join(" · "))
+      : ["Aucune série disponible pour cette date et cette vue.", missing].filter(Boolean).join(" ");
     const currency = finance.observed_minutes ? format(finance.net_cost) + " €" : "—";
     const tiles = [
       ["Batterie", format(live.soc) + " %"], ["Tarif actuel", format(live.tariff, 5) + " €/kWh"],
