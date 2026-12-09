@@ -7,6 +7,17 @@ from homeassistant.util import dt as dt_util
 from .engine import finance
 
 
+def decision_history(samples):
+    previous = None
+    changes = []
+    for sample in samples:
+        decision = sample["decision"]
+        if decision != previous:
+            changes.append({"time": sample["time"], "decision": decision})
+            previous = decision
+    return changes
+
+
 class Archive:
     def __init__(self, hass, entry_id):
         self.store = Store(hass, 1, "smartems_" + entry_id)
@@ -34,16 +45,8 @@ class Archive:
             if day >= recent or not samples or "finance" in data:
                 continue
             data["finance"] = finance(samples)
-            changes = []
-            hourly = {}
-            previous = None
-            for sample in samples:
-                hourly[sample["time"][:13]] = sample
-                if sample["decision"] != previous:
-                    previous = sample["decision"]
-                    changes.append({"time": sample["time"], "decision": previous})
-            data["samples"] = list(hourly.values())
-            data["decisions"] = changes
+            data["decisions"] = decision_history(samples)
+            data["samples"] = list({sample["time"][:13]: sample for sample in samples}.values())
 
     def forecast(self, provider, target, kind, captured, series, total=None, fresh=None):
         forecasts = self.day(target)["forecasts"]
@@ -61,7 +64,7 @@ class Archive:
             "forecasts": forecasts, "actual": day.get("actual", {}),
             "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
             "finance": day["finance"] if "finance" in day else finance(day.get("samples", [])),
-            "decisions": day.get("decisions", []),
+            "decisions": day["decisions"] if "decisions" in day else decision_history(day.get("samples", [])),
             "accuracy": self.accuracy(target, kind),
         }
 

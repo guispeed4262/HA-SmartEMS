@@ -78,6 +78,7 @@ class SmartEMSPanel extends HTMLElement {
           <div id="status" role="status"></div><div id="chart" aria-label="Graphique énergétique"></div>
         </section>
         <section id="accuracy"></section>
+        <section><details><summary>Journal des décisions simulées</summary><ul id="audit"></ul></details></section>
       </main>`;
     this.$("menu").onclick = () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
     this.$("today").onclick = () => this.choose(0);
@@ -125,6 +126,7 @@ class SmartEMSPanel extends HTMLElement {
       this.$("export").disabled = true;
       this.$("tiles").replaceChildren();
       this.$("accuracy").replaceChildren();
+      this.$("audit").replaceChildren();
       this.$("status").textContent = error.message || "Historique indisponible.";
     }
   }
@@ -180,6 +182,13 @@ class SmartEMSPanel extends HTMLElement {
       }
     }
     const hour = new Intl.DateTimeFormat("fr-BE", { timeZone: zone, hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset" });
+    this.$("audit").replaceChildren(...(this.data.decisions?.length ? this.data.decisions : [null]).map(row => {
+      const item = document.createElement("li");
+      item.textContent = row
+        ? hour.format(new Date(row.time)) + " · " + (decisions[row.decision] || "—")
+        : "Aucune décision archivée pour cette date.";
+      return item;
+    }));
     if (!this.chart) this.chart = globalThis.echarts.init(this.$("chart"));
     const sameView = this.seriesDate === this.loadedDate && this.seriesView === power;
     const old = sameView ? this.chart.getOption() : {};
