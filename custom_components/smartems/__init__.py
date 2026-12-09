@@ -1,20 +1,90 @@
-"""Local read-only EMS."""
+"""HA SmartEMS integration."""
+from datetime import date
+from pathlib import Path
+
+import voluptuous as vol
+from homeassistant.components import frontend, panel_custom, websocket_api
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.core import callback
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.util import dt as dt_util
+
 from .const import DOMAIN
 from .monitor import Monitor
-PLATFORMS = ["sensor"]
+
+PLATFORMS = ["sensor", "binary_sensor", "select", "button"]
+STATIC = "/smartems-static"
+
+
+async def async_setup(hass, config):
+    directory = Path(__file__).parent / "frontend"
+    await hass.http.async_register_static_paths([StaticPathConfig(STATIC, str(directory), False)])
+    websocket_api.async_register_command(hass, history)
+    return True
+
+
+@websocket_api.websocket_command({
+    vol.Required("type"): "smartems/history",
+    vol.Required("date"): str,
+    vol.Required("reference"): vol.In(("latest", "morning", "previous")),
+})
+@callback
+def history(hass, connection, msg):
+    if not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Administrator access is required")
+        return
+    try:
+        target = date.fromisoformat(msg["date"]).isoformat()
+    except ValueError:
+        connection.send_error(msg["id"], "invalid_date", "Use YYYY-MM-DD")
+        return
+    monitor = next(iter(hass.data.get(DOMAIN, {}).values()), None)
+    if monitor is None:
+        connection.send_error(msg["id"], "not_loaded", "SmartEMS is loading")
+        return
+    result = monitor.archive.query(target, msg["reference"])
+    connection.send_result(msg["id"], {
+        **result, "today": dt_util.now().date().isoformat(),
+        "zone": str(dt_util.DEFAULT_TIME_ZONE), "live": monitor.latest,
+    })
+
+
 async def async_setup_entry(hass, entry):
     monitor = Monitor(hass, entry)
-    hass.data.setdefault(DOMAIN,{})[entry.entry_id] = monitor
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = monitor
     try:
         await monitor.start()
+    except OSError as err:
+        await monitor.stop()
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        raise ConfigEntryNotReady("Cannot open SmartEMS history") from err
+    except Exception:
+        await monitor.stop()
+        hass.data[DOMAIN].pop(entry.entry_id, None)
+        raise
+    try:
+        await panel_custom.async_register_panel(
+            hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
+            sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
+            module_url=f"{STATIC}/smartems-panel.js?v=7.0.0-beta.1", require_admin=True,
+        )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
-        monitor.stop()
-        hass.data[DOMAIN].pop(entry.entry_id,None)
+        frontend.async_remove_panel(hass, DOMAIN)
+        await monitor.stop()
+        hass.data[DOMAIN].pop(entry.entry_id, None)
         raise
+    entry.async_on_unload(entry.add_update_listener(reload_entry))
     return True
-async def async_unload_entry(hass,entry):
-    if await hass.config_entries.async_unload_platforms(entry,PLATFORMS):
-        hass.data[DOMAIN].pop(entry.entry_id).stop()
-        return True
-    return False
+
+
+async def reload_entry(hass, entry):
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass, entry):
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    frontend.async_remove_panel(hass, DOMAIN)
+    await hass.data[DOMAIN].pop(entry.entry_id).stop()
+    return True

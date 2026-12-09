@@ -1,18 +1,89 @@
-"""Local configuration."""
+"""Configure existing source entities and the local tariff contract."""
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
+
 from .const import DOMAIN
+
+
+SOURCES = (
+    "pv_1", "pv_2", "ac_1", "ac_2", "battery_power", "grid_power", "battery_soc",
+    "solcast", "solcast_tomorrow", "open_meteo", "open_meteo_tomorrow",
+    "forecast_remaining", "meteo_remaining", "actual_today", "actual_hourly",
+)
+DEFAULTS = {
+    "capacity": 7.0, "peak": 0.0, "offpeak": 0.0, "injection": 0.0,
+    "minimum_soc": 10.0, "peak_hours": "7-11,17-22", "weekdays_only": True,
+    "legacy_import": False, "solcast_cache": False,
+}
+
+
+def parse_hours(text):
+    hours = set()
+    for part in filter(None, text.strip().split(",")):
+        start, end = map(int, part.split("-"))
+        if not 0 <= start < end <= 24:
+            raise ValueError("Invalid hours")
+        hours.update(range(start, end))
+    return hours
+
+
+def schema(base):
+    sensor = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+    fields = {}
+    for key in SOURCES:
+        marker = vol.Required if key == "pv_1" else vol.Optional
+        fields[marker(key, description={"suggested_value": base[key]} if base.get(key) else None)] = sensor
+    for key, default in DEFAULTS.items():
+        if isinstance(default, bool):
+            validator = bool
+        elif isinstance(default, str):
+            validator = str
+        else:
+            minimum = 0.1 if key == "capacity" else 0
+            maximum = 100 if key == "minimum_soc" else 1_000_000
+            validator = vol.All(vol.Coerce(float), vol.Range(min=minimum, max=maximum))
+        fields[vol.Required(key, default=base.get(key, default))] = validator
+    return vol.Schema(fields)
+
+
+def errors_for(values):
+    try:
+        parse_hours(values["peak_hours"])
+    except ValueError:
+        return {"peak_hours": "invalid_hours"}
+    if values.get("pv_2") and values["pv_2"] == values["pv_1"]:
+        return {"pv_2": "duplicate_source"}
+    if values.get("ac_2") and values["ac_2"] == values.get("ac_1"):
+        return {"ac_2": "duplicate_source"}
+    return {}
+
 
 class SmartEMSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    def async_get_options_flow(config_entry):
+        return SmartEMSOptions()
+
     async def async_step_user(self, user_input=None):
-        if user_input is not None:
+        errors = errors_for(user_input) if user_input is not None else {}
+        if user_input is not None and not errors:
             await self.async_set_unique_id("smartems_home")
             self._abort_if_unique_id_configured()
             return self.async_create_entry(title="HA SmartEMS", data=user_input)
-        sensor = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
-        schema = {vol.Required(k): sensor for k in ("pv_1","battery_power","grid_power","battery_soc")}
-        schema.update({vol.Optional(k): sensor for k in ("pv_2","ac_1","ac_2","solcast","open_meteo","forecast_remaining")})
-        schema.update({vol.Required("capacity"): vol.All(vol.Coerce(float),vol.Range(min=0.1)),vol.Required("peak"):vol.All(vol.Coerce(float),vol.Range(min=0)),vol.Required("offpeak"):vol.All(vol.Coerce(float),vol.Range(min=0)),vol.Required("injection"):vol.Coerce(float)})
-        return self.async_show_form(step_id="user",data_schema=vol.Schema(schema))
+        return self.async_show_form(step_id="user", data_schema=schema(user_input or {}), errors=errors)
+
+
+class SmartEMSOptions(config_entries.OptionsFlow):
+    async def async_step_init(self, user_input=None):
+        errors = errors_for(user_input) if user_input is not None else {}
+        if user_input is not None and not errors:
+            data = dict(user_input)
+            if "strategy" in self.config_entry.data:
+                data["strategy"] = self.config_entry.data["strategy"]
+            self.hass.config_entries.async_update_entry(self.config_entry, data=data)
+            return self.async_create_entry(title="", data={})
+        return self.async_show_form(
+            step_id="init", data_schema=schema(user_input or self.config_entry.data), errors=errors,
+        )

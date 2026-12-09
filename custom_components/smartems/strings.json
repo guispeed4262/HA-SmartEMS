@@ -3,18 +3,79 @@
     "step": {
       "user": {
         "title": "Configure HA SmartEMS",
-        "description": "Read-only preview. Select the existing Huawei Solar sensor entities; no commands will be sent.",
+        "description": "Select existing sensors. Grid export and battery charge are positive. SmartEMS starts in simulation mode.",
         "data": {
-          "pv_1": "PV DC input - inverter 1",
-          "pv_2": "PV DC input - inverter 2",
-          "battery_power": "Battery charge/discharge power",
-          "grid_power": "Grid signed active power",
-          "battery_soc": "Battery state of charge"
+          "pv_1": "Inverter 1 PV DC input",
+          "pv_2": "Inverter 2 PV DC input",
+          "ac_1": "Inverter 1 active AC power",
+          "ac_2": "Inverter 2 active AC power",
+          "battery_power": "Signed battery power",
+          "grid_power": "Signed grid power",
+          "battery_soc": "Battery state of charge",
+          "solcast": "Solcast today",
+          "solcast_tomorrow": "Solcast tomorrow",
+          "open_meteo": "Open-Meteo today",
+          "open_meteo_tomorrow": "Open-Meteo tomorrow",
+          "forecast_remaining": "Remaining Solcast energy today",
+          "meteo_remaining": "Remaining Open-Meteo energy today",
+          "actual_today": "Measured PV energy today",
+          "actual_hourly": "Measured hourly PV energy or V6.1 hourly history",
+          "capacity": "Usable battery capacity in kWh",
+          "minimum_soc": "Minimum reserve in percent",
+          "peak": "Total peak purchase price in EUR/kWh",
+          "offpeak": "Total off-peak purchase price in EUR/kWh",
+          "injection": "Feed-in price in EUR/kWh",
+          "peak_hours": "Peak hours, e.g. 7-11,17-22",
+          "weekdays_only": "Peak hours apply on weekdays only",
+          "legacy_import": "Import available V6.1 history",
+          "solcast_cache": "Read hourly detail from the Solcast cache"
         }
       }
     },
+    "error": {
+      "invalid_hours": "Enter ranges such as 7-11,17-22.",
+      "duplicate_source": "Select a different sensor."
+    },
     "abort": {
       "already_configured": "SmartEMS is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure HA SmartEMS",
+        "description": "Select existing sensors. Grid export and battery charge are positive. SmartEMS starts in simulation mode.",
+        "data": {
+          "pv_1": "Inverter 1 PV DC input",
+          "pv_2": "Inverter 2 PV DC input",
+          "ac_1": "Inverter 1 active AC power",
+          "ac_2": "Inverter 2 active AC power",
+          "battery_power": "Signed battery power",
+          "grid_power": "Signed grid power",
+          "battery_soc": "Battery state of charge",
+          "solcast": "Solcast today",
+          "solcast_tomorrow": "Solcast tomorrow",
+          "open_meteo": "Open-Meteo today",
+          "open_meteo_tomorrow": "Open-Meteo tomorrow",
+          "forecast_remaining": "Remaining Solcast energy today",
+          "meteo_remaining": "Remaining Open-Meteo energy today",
+          "actual_today": "Measured PV energy today",
+          "actual_hourly": "Measured hourly PV energy or V6.1 hourly history",
+          "capacity": "Usable battery capacity in kWh",
+          "minimum_soc": "Minimum reserve in percent",
+          "peak": "Total peak purchase price in EUR/kWh",
+          "offpeak": "Total off-peak purchase price in EUR/kWh",
+          "injection": "Feed-in price in EUR/kWh",
+          "peak_hours": "Peak hours, e.g. 7-11,17-22",
+          "weekdays_only": "Peak hours apply on weekdays only",
+          "legacy_import": "Import available V6.1 history",
+          "solcast_cache": "Read hourly detail from the Solcast cache"
+        }
+      }
+    },
+    "error": {
+      "invalid_hours": "Enter ranges such as 7-11,17-22.",
+      "duplicate_source": "Select a different sensor."
     }
   }
 }

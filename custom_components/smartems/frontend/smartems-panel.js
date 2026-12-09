@@ -1,0 +1,219 @@
+import "./vendor/echarts.min.js";
+
+const seriesInfo = {
+  p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
+  p90: ["Solcast P90", "#6279c6"], open_meteo: ["Open-Meteo", "#159677"],
+  actual: ["Huawei réel", "#e67d36"], pv_dc: ["PV DC", "#db9d25"],
+  battery: ["Batterie", "#805de2"], grid: ["Réseau", "#4786a3"], house: ["Maison", "#dd5269"],
+};
+const decisions = {
+  native: "Autoconsommation Huawei",
+  consider_preserving_for_peak: "Réserve batterie à envisager pour les heures pleines",
+  insufficient_data: "Données insuffisantes",
+};
+const format = (n, decimals = 2) => Number.isFinite(n)
+  ? new Intl.NumberFormat("fr-BE", { maximumFractionDigits: decimals }).format(n) : "—";
+
+function localDate(value, zone) {
+  const parts = new Intl.DateTimeFormat("fr", {
+    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(value);
+  return ["year", "month", "day"].map(key => parts.find(part => part.type === key).value).join("-");
+}
+
+class SmartEMSPanel extends HTMLElement {
+  set hass(value) {
+    this._hass = value;
+    if (this.isConnected && !this.timer) this.start();
+  }
+
+  connectedCallback() {
+    if (!this.shadowRoot) this.render();
+    if (this._hass && !this.timer) this.start();
+  }
+
+  disconnectedCallback() {
+    clearInterval(this.timer);
+    this.timer = null;
+    this.request = (this.request || 0) + 1;
+    this.resize?.disconnect();
+    this.chart?.dispose();
+    this.chart = null;
+  }
+
+  render() {
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%}
+        main{max-width:1320px;margin:auto;padding:20px;box-sizing:border-box;font:inherit}
+        header,.controls,.tiles{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+        h1{font-size:24px;margin:6px 0} header{justify-content:space-between}
+        header>div{display:flex;align-items:center;gap:10px}
+        .controls,.tiles{margin:16px 0}
+        .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:stretch}
+        article,section{padding:16px;border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color)}
+        article strong{display:block;font-size:20px;margin-top:8px}
+        small,#status{color:var(--secondary-text-color)}
+        button,input,select{font:inherit;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:8px;padding:8px;min-height:40px;box-sizing:border-box}
+        button{cursor:pointer} button:disabled{cursor:default;opacity:.5}
+        #chart{height:clamp(340px,55vh,620px);width:100%}
+        #accuracy{overflow:auto}
+        table{width:100%;border-collapse:collapse;white-space:nowrap}
+        td,th{text-align:right;padding:8px;border-top:1px solid var(--divider-color)}
+        td:first-child,th:first-child{text-align:left}
+      </style>
+      <main>
+        <header><div><button id="menu" aria-label="Ouvrir le menu Home Assistant">☰</button><h1>SmartEMS</h1></div><small>Simulation</small></header>
+        <div class="tiles" id="tiles"></div>
+        <section>
+          <div class="controls">
+            <label>Date <input id="date" type="date"></label>
+            <button id="today">Aujourd’hui</button><button id="tomorrow">Demain</button>
+            <label>Capture <select id="reference"><option value="latest">Dernière</option><option value="morning">Matin</option><option value="previous">Veille</option></select></label>
+            <label>Vue <select id="view"><option value="forecast">Prévisions et réel</option><option value="power">Puissances</option></select></label>
+            <label>Graphique <select id="type"><option value="bar">Histogramme</option><option value="line">Courbes</option></select></label>
+            <button id="export" disabled>Exporter en CSV</button>
+          </div>
+          <div id="status" role="status"></div><div id="chart" aria-label="Graphique énergétique"></div>
+        </section>
+        <section id="accuracy"></section>
+      </main>`;
+    this.$("menu").onclick = () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
+    this.$("today").onclick = () => this.choose(0);
+    this.$("tomorrow").onclick = () => this.choose(1);
+    for (const id of ["date", "reference"]) this.$(id).onchange = () => this.load();
+    for (const id of ["type", "view"]) this.$(id).onchange = () => this.plot();
+    this.$("export").onclick = () => this.exportCsv();
+  }
+
+  $(id) { return this.shadowRoot.getElementById(id); }
+
+  start() {
+    if (!this.$("date").value) this.choose(0);
+    else this.load();
+    this.timer = setInterval(() => this.load(), 60_000);
+    this.resize = new ResizeObserver(() => this.chart?.resize());
+    this.resize.observe(this.$("chart"));
+  }
+
+  choose(offset) {
+    const zone = this.data?.zone || this._hass.config.time_zone;
+    const today = localDate(new Date(), zone);
+    const date = new Date(today + "T00:00:00Z");
+    date.setUTCDate(date.getUTCDate() + offset);
+    this.$("date").value = date.toISOString().slice(0, 10);
+    this.load();
+  }
+
+  async load() {
+    if (!this.$("date").value) return;
+    const id = this.request = (this.request || 0) + 1;
+    const date = this.$("date").value;
+    try {
+      const result = await this._hass.callWS({
+        type: "smartems/history", date, reference: this.$("reference").value,
+      });
+      if (id !== this.request) return;
+      this.data = result;
+      this.loadedDate = date;
+      this.plot();
+    } catch (error) {
+      if (id !== this.request) return;
+      this.data = null;
+      this.chart?.clear();
+      this.$("export").disabled = true;
+      this.$("tiles").replaceChildren();
+      this.$("accuracy").replaceChildren();
+      this.$("status").textContent = error.message || "Historique indisponible.";
+    }
+  }
+
+  plot() {
+    if (!this.data) return;
+    const { live, finance, forecasts, zone, actual, actual_total, samples, accuracy } = this.data;
+    const power = this.$("view").value === "power";
+    const source = power
+      ? Object.fromEntries(["pv_dc", "battery", "grid", "house"].map(key => [key, Object.fromEntries(samples.map(row => [row.time, row[key]]))]))
+      : { ...forecasts.solcast?.series, ...forecasts.open_meteo?.series, actual };
+    this.columns = Object.keys(source).filter(key => Object.values(source[key]).some(Number.isFinite));
+    this.times = [...new Set(this.columns.flatMap(key => Object.keys(source[key])))].sort();
+    this.source = source;
+    this.$("export").disabled = !this.times.length;
+    const captures = Object.entries(forecasts).map(([provider, forecast]) => {
+      const label = provider === "solcast" ? "Solcast" : "Open-Meteo";
+      const captured = new Date(forecast.captured);
+      const when = forecast.captured.length > 10 && Number.isFinite(captured.getTime())
+        ? new Intl.DateTimeFormat("fr-BE", { timeZone: zone, dateStyle: "short", timeStyle: "short" }).format(captured)
+        : forecast.captured;
+      return label + " · " + when + (forecast.fresh === false ? " · fraîcheur non confirmée" : "");
+    });
+    this.$("status").textContent = this.times.length
+      ? (power ? "" : captures.join(" | ")) : "Aucune série disponible pour cette date et cette vue.";
+    const currency = finance.observed_minutes ? format(finance.net_cost) + " €" : "—";
+    const tiles = [
+      ["Batterie", format(live.soc) + " %"], ["Tarif actuel", format(live.tariff, 5) + " €/kWh"],
+      ["Décision simulée", decisions[live.decision] || "—"],
+      ["Solcast · date sélectionnée", format(forecasts.solcast?.total) + " kWh"],
+      ["Open-Meteo · date sélectionnée", format(forecasts.open_meteo?.total) + " kWh"],
+      ["Réel · date sélectionnée", format(actual_total) + " kWh"],
+      ["Coût net estimé · date sélectionnée", currency],
+      ["Import / revenu injection estimés", finance.observed_minutes
+        ? format(finance.import_cost) + " € / " + format(finance.export_income) + " €" : "—"],
+      ["Fin de journée · Solcast / Open-Meteo", format(live.solcast_end_of_day) + " / " + format(live.open_meteo_end_of_day) + " kWh"],
+    ];
+    this.$("tiles").replaceChildren(...tiles.map(([label, value]) => {
+      const card = document.createElement("article");
+      const title = document.createElement("small");
+      const content = document.createElement("strong");
+      title.textContent = label;
+      content.textContent = value;
+      card.append(title, content);
+      return card;
+    }));
+    const acc = this.$("accuracy");
+    acc.innerHTML = "<h3>Fiabilité des prévisions</h3><table><thead><tr><th>Période</th><th>Jours communs</th><th>MAE Solcast</th><th>MAE Open-Meteo</th><th>Biais Solcast</th><th>Biais Open-Meteo</th></tr></thead><tbody></tbody></table><small>Erreurs en kWh. Un biais positif indique une surestimation.</small>";
+    for (const [days, stats] of Object.entries(accuracy)) {
+      const row = acc.querySelector("tbody").insertRow();
+      for (const value of [days + " j", stats.days, ...["mae", "bias"].flatMap(key => [0, 1].map(i => format(stats.models[i]?.[key])))]) {
+        row.insertCell().textContent = value;
+      }
+    }
+    const hour = new Intl.DateTimeFormat("fr-BE", { timeZone: zone, hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset" });
+    if (!this.chart) this.chart = globalThis.echarts.init(this.$("chart"));
+    const sameView = this.seriesDate === this.loadedDate && this.seriesView === power;
+    const old = sameView ? this.chart.getOption() : {};
+    this.seriesDate = this.loadedDate;
+    this.seriesView = power;
+    const color = getComputedStyle(this).getPropertyValue("--primary-text-color").trim() || "#4c5260";
+    this.chart.setOption({
+      animation: false, textStyle: { color },
+      grid: { top: 62, left: 55, right: power ? 55 : 24, bottom: 76 },
+      legend: { type: "scroll", textStyle: { color }, selected: old.legend?.[0]?.selected },
+      tooltip: { trigger: "axis", confine: true, renderMode: "richText" },
+      xAxis: { type: "category", axisLabel: { color }, data: this.times.map(t => hour.format(new Date(t))) },
+      yAxis: power ? [{ name: "W · PV / maison", axisLabel: { color } }, { name: "W · flux signés", axisLabel: { color } }] : [{ name: "kWh", axisLabel: { color } }],
+      dataZoom: [{ type: "slider", start: old.dataZoom?.[0]?.start ?? 0, end: old.dataZoom?.[0]?.end ?? 100 }],
+      series: this.columns.map(key => ({
+        name: seriesInfo[key][0], type: this.$("type").value, itemStyle: { color: seriesInfo[key][1] },
+        yAxisIndex: power && ["battery", "grid"].includes(key) ? 1 : 0,
+        data: this.times.map(t => source[key][t] ?? null), showSymbol: false,
+      })),
+    }, true);
+  }
+
+  exportCsv() {
+    const csv = [
+      ["timestamp_utc", ...this.columns].join(","),
+      ...this.times.map(t => [t, ...this.columns.map(key => this.source[key][t] ?? "")].join(",")),
+    ].join("\r\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `smartems-${this.loadedDate}-${this.$("view").value}.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+if (!customElements.get("smartems-panel")) customElements.define("smartems-panel", SmartEMSPanel);

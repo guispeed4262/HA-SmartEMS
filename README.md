@@ -1,25 +1,37 @@
-# HA-SmartEMS
+# HA SmartEMS V7
 
-Smart Energy Management System for Home Assistant.
+Home Assistant custom integration for Huawei Solar, Solcast and Open-Meteo. The V7 beta runs in simulation. Huawei retains control of the battery during normal operation, Home Assistant restarts and outages.
 
-> **Development status:** initial project scaffold. Not yet ready for production use.
+## Installation HACS
 
-## Goal
+1. Dans **HACS → Dépôts personnalisés**, ajouter `https://github.com/guispeed4262/HA-SmartEMS`, catégorie **Intégration**.
+2. Télécharger la version de la branche `main` (V7 bêta) et redémarrer Home Assistant.
+3. Dans **Paramètres → Appareils et services → Ajouter une intégration**, sélectionner **HA SmartEMS**. Une installation SmartEMS existante se configure via ses options.
+4. Ouvrir **SmartEMS** dans la barre latérale avec un compte administrateur.
 
-Integrate Huawei Solar, solar production forecasts (Solcast and Open-Meteo), time-of-use tariffs and home battery monitoring into a modular Home Assistant custom integration.
+## Sources et tarifs
 
-- No direct Huawei Modbus connections: use the existing Huawei Solar integration entities.
-- Automatic battery charging from the grid is disabled by design.
-- Battery control remains in simulation-only mode until validated safeguards are implemented.
-- Preserve the existing V6.1 dashboard until a tested migration is available.
-- Future EV charger integration is out of scope for V7.
+| Champ | Capteur à sélectionner |
+| --- | --- |
+| PV DC 1 / 2 | Puissance d’entrée PV par onduleur. Si seuls les courants et tensions des chaînes sont disponibles, utiliser un capteur calculé en W qui additionne V × A pour chaque entrée PV. |
+| AC 1 / 2 | Puissance active AC par onduleur. La sortie AC de l’onduleur 2 peut inclure la décharge batterie. |
+| Batterie | Puissance signée positive en charge et SOC en %. |
+| Réseau | Puissance signée positive en injection. Les installations ayant la convention inverse peuvent fournir un capteur template qui inverse le signe. |
+| Production réelle | Production journalière en kWh et compteur horaire Utility Meter ou historique horaire V6.1. Vérifier la source PV et l’absence de contribution batterie avant de l’associer. |
+| Solcast | Capteurs aujourd’hui, demain et restant en kWh. L’option de lecture du cache récupère le détail P10/P50/P90 si le service Solcast est disponible. L’actualisation de Solcast se règle dans son intégration ou son automatisation existante. |
+| Open-Meteo | Capteurs aujourd’hui, demain et restant en kWh. La ventilation horaire est lue depuis `wh_period` ou l’attribut V6.1 correspondant. |
+| Tarifs | Prix variables complets d’achat en HP/HC et prix de revente, en €/kWh. Les plages sont éditables selon le contrat et appliquées dans le fuseau Home Assistant. |
 
-## Planned installation (development preview)
+Renseigner les tarifs facturés pour obtenir une estimation. Les montants affichés sont intégrés à partir des puissances observées et excluent les frais fixes. Les périodes sans échantillons et les intervalles traversant un changement de prix sont omis.
 
-HACS > Custom repositories > `https://github.com/guispeed4262/HA-SmartEMS` > Integration.
+La simulation recommande de laisser Huawei en autoconsommation en HP, au seuil de réserve ou lorsque l’énergie solaire restante peut remplir la batterie. En HC, elle peut recommander de préserver la batterie pour les heures pleines. Le sélecteur de stratégie permet de comparer avec l’autoconsommation seule. Les états et décisions sont archivés avec les relevés. La recharge réseau automatique est désactivée. La commande manuelle reste conditionnée à une validation sur matériel.
 
-A HACS-downloadable integration is not necessarily ready to operate. Do not install on production until an announced, tested release.
+## Migration V6.1
 
-## License
+Conserver le package YAML et sa carte durant la comparaison. Activer **Importer l’historique V6.1 disponible** pendant que ses entités sont encore présentes. SmartEMS importe les références matin et veille restaurées, l’historique horaire disponible et les bilans journaliers conservés dans les attributs des capteurs existants. Les bilans contiennent les totaux et les écarts. Les courbes historiques sont disponibles uniquement pour les captures dont le détail horaire a été conservé. Les fichiers V6.1 et leurs données Recorder restent en place.
 
-MIT (see `LICENSE`).
+Les nouvelles captures sont conservées sur 365 jours. Les échantillons de puissance de plus de deux jours sont résumés à une valeur par heure, avec conservation du bilan financier et des changements de décision. Le panneau permet de sélectionner une date et une référence, d’afficher les séries individuellement, de zoomer, de basculer entre courbes et histogrammes et d’exporter les données affichées en CSV. Les statistiques de précision comparent les deux modèles sur les jours disposant d’une production réelle et de références comparables.
+
+## Licence
+
+MIT pour HA SmartEMS. Apache ECharts 5.6.0 est distribué localement avec sa licence Apache 2.0 et son fichier NOTICE.

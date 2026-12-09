@@ -3,18 +3,79 @@
     "step": {
       "user": {
         "title": "Configurer HA SmartEMS",
-        "description": "Version de prévisualisation en lecture seule. Sélectionnez les capteurs existants Huawei Solar.",
+        "description": "Sélectionnez les capteurs existants. L’injection réseau et la charge batterie sont positives. SmartEMS démarre en simulation.",
         "data": {
-          "pv_1": "Entrée PV DC - onduleur 1",
-          "pv_2": "Entrée PV DC - onduleur 2",
-          "battery_power": "Puissance charge/décharge batterie",
-          "grid_power": "Puissance active signée du réseau",
-          "battery_soc": "État de charge batterie"
+          "pv_1": "Entrées PV DC de l’onduleur 1",
+          "pv_2": "Entrées PV DC de l’onduleur 2",
+          "ac_1": "Puissance active AC de l’onduleur 1",
+          "ac_2": "Puissance active AC de l’onduleur 2",
+          "battery_power": "Puissance signée de la batterie",
+          "grid_power": "Puissance signée du réseau",
+          "battery_soc": "État de charge de la batterie",
+          "solcast": "Solcast aujourd’hui",
+          "solcast_tomorrow": "Solcast demain",
+          "open_meteo": "Open-Meteo aujourd’hui",
+          "open_meteo_tomorrow": "Open-Meteo demain",
+          "forecast_remaining": "Énergie Solcast restante aujourd’hui",
+          "meteo_remaining": "Énergie Open-Meteo restante aujourd’hui",
+          "actual_today": "Production PV mesurée aujourd’hui",
+          "actual_hourly": "Production PV horaire mesurée ou historique V6.1",
+          "capacity": "Capacité utile de la batterie en kWh",
+          "minimum_soc": "Réserve minimale en pourcentage",
+          "peak": "Prix d’achat total HP en €/kWh",
+          "offpeak": "Prix d’achat total HC en €/kWh",
+          "injection": "Prix de revente en €/kWh",
+          "peak_hours": "Heures pleines, p. ex. 7-11,17-22",
+          "weekdays_only": "Heures pleines du lundi au vendredi uniquement",
+          "legacy_import": "Importer l’historique V6.1 disponible",
+          "solcast_cache": "Lire le détail horaire depuis le cache Solcast"
         }
       }
     },
+    "error": {
+      "invalid_hours": "Saisissez des plages telles que 7-11,17-22.",
+      "duplicate_source": "Sélectionnez un capteur différent."
+    },
     "abort": {
       "already_configured": "SmartEMS est déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configurer HA SmartEMS",
+        "description": "Sélectionnez les capteurs existants. L’injection réseau et la charge batterie sont positives. SmartEMS démarre en simulation.",
+        "data": {
+          "pv_1": "Entrées PV DC de l’onduleur 1",
+          "pv_2": "Entrées PV DC de l’onduleur 2",
+          "ac_1": "Puissance active AC de l’onduleur 1",
+          "ac_2": "Puissance active AC de l’onduleur 2",
+          "battery_power": "Puissance signée de la batterie",
+          "grid_power": "Puissance signée du réseau",
+          "battery_soc": "État de charge de la batterie",
+          "solcast": "Solcast aujourd’hui",
+          "solcast_tomorrow": "Solcast demain",
+          "open_meteo": "Open-Meteo aujourd’hui",
+          "open_meteo_tomorrow": "Open-Meteo demain",
+          "forecast_remaining": "Énergie Solcast restante aujourd’hui",
+          "meteo_remaining": "Énergie Open-Meteo restante aujourd’hui",
+          "actual_today": "Production PV mesurée aujourd’hui",
+          "actual_hourly": "Production PV horaire mesurée ou historique V6.1",
+          "capacity": "Capacité utile de la batterie en kWh",
+          "minimum_soc": "Réserve minimale en pourcentage",
+          "peak": "Prix d’achat total HP en €/kWh",
+          "offpeak": "Prix d’achat total HC en €/kWh",
+          "injection": "Prix de revente en €/kWh",
+          "peak_hours": "Heures pleines, p. ex. 7-11,17-22",
+          "weekdays_only": "Heures pleines du lundi au vendredi uniquement",
+          "legacy_import": "Importer l’historique V6.1 disponible",
+          "solcast_cache": "Lire le détail horaire depuis le cache Solcast"
+        }
+      }
+    },
+    "error": {
+      "invalid_hours": "Saisissez des plages telles que 7-11,17-22.",
+      "duplicate_source": "Sélectionnez un capteur différent."
     }
   }
 }

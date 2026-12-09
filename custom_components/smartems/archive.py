@@ -1,17 +1,97 @@
-"""Bounded local snapshots, using HA's atomic storage helper."""
-from datetime import timedelta
+"""Atomic local history with one retained forecast per day, source and reference."""
+from datetime import date, datetime, timedelta
+
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
+
+from .engine import finance
+
 
 class Archive:
     def __init__(self, hass, entry_id):
         self.store = Store(hass, 1, "smartems_" + entry_id)
         self.rows = []
+        self.preview_migrated = False
+        self.days = {}
+
     async def load(self):
-        data = await self.store.async_load()
-        self.rows = (data or {}).get("rows", [])
-    async def append(self, row):
-        cutoff = (dt_util.utcnow() - timedelta(days=365)).isoformat()
-        self.rows = [r for r in self.rows if r["time"] >= cutoff]
-        self.rows.append(row)
-        await self.store.async_save({"rows": self.rows})
+        data = await self.store.async_load() or {}
+        self.rows = data.get("rows", [])
+        self.preview_migrated = data.get("preview_migrated", False)
+        self.days = data.get("days", {})
+
+    def day(self, target):
+        return self.days.setdefault(target, {"forecasts": {}, "actual": {}, "samples": []})
+
+    def prune(self, now):
+        cutoff = (now.date() - timedelta(days=364)).isoformat()
+        self.days = {day: data for day, data in self.days.items() if day >= cutoff}
+        row_cutoff = (now - timedelta(days=365)).isoformat()
+        self.rows = [row for row in self.rows if row["time"] >= row_cutoff]
+        recent = (now.date() - timedelta(days=2)).isoformat()
+        for day, data in self.days.items():
+            samples = data.get("samples", [])
+            if day >= recent or not samples or "finance" in data:
+                continue
+            data["finance"] = finance(samples)
+            changes = []
+            hourly = {}
+            previous = None
+            for sample in samples:
+                hourly[sample["time"][:13]] = sample
+                if sample["decision"] != previous:
+                    previous = sample["decision"]
+                    changes.append({"time": sample["time"], "decision": previous})
+            data["samples"] = list(hourly.values())
+            data["decisions"] = changes
+
+    def forecast(self, provider, target, kind, captured, series, total=None, fresh=None):
+        forecasts = self.day(target)["forecasts"]
+        key = f"{provider}/{kind}"
+        prior = forecasts.get(key)
+        if prior and (prior["captured"] > captured or (kind != "latest" and fresh is False and prior.get("fresh") is not False)):
+            return
+        forecasts[key] = {"captured": captured, "series": series, "total": total, "fresh": fresh}
+
+    def query(self, target, kind):
+        day = self.days.get(target, {})
+        forecasts = {key.split("/")[0]: value for key, value in day.get("forecasts", {}).items()
+                     if key.endswith("/" + kind)}
+        return {
+            "forecasts": forecasts, "actual": day.get("actual", {}),
+            "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
+            "finance": day["finance"] if "finance" in day else finance(day.get("samples", [])),
+            "decisions": day.get("decisions", []),
+            "accuracy": self.accuracy(target, kind),
+        }
+
+    def accuracy(self, target, kind):
+        end = date.fromisoformat(target)
+        results = {}
+        for length in (7, 30, 90, 365):
+            start = (end - timedelta(days=length)).isoformat()
+            pairs = []
+            for day, data in self.days.items():
+                if not start <= day < target or data.get("actual_total") is None or not data.get("actual_complete"):
+                    continue
+                actual = data["actual_total"]
+                errors = []
+                for provider in ("solcast", "open_meteo"):
+                    entry = data["forecasts"].get(f"{provider}/{kind}", {})
+                    if entry.get("total") is None or entry.get("fresh") is False:
+                        break
+                    errors.append(entry["total"] - actual)
+                if len(errors) == 2:
+                    pairs.append(errors)
+            results[length] = {
+                "days": len(pairs),
+                "models": [{"mae": sum(map(abs, values)) / len(values),
+                            "bias": sum(values) / len(values)} for values in zip(*pairs)],
+            }
+        return results
+
+    async def save(self, now):
+        self.prune(now)
+        await self.store.async_save({
+            "rows": self.rows, "days": self.days, "preview_migrated": self.preview_migrated,
+        })
