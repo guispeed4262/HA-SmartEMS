@@ -38,22 +38,14 @@ def daily_consumption(samples):
     }
 
 
-def consumption_periods(days, today):
+def consumption_history(days, today):
+    """Return one aggregate per observed day, including previous calendar years."""
     target = today.isoformat()
     result = {}
-    daily = {
-        day: data["consumption"] if "consumption" in data
-        else daily_consumption(data.get("samples", []))
-        for day, data in days.items()
-        if day[:4] == target[:4] and day <= target
-    }
-    for key, prefix in (("day", target), ("month", target[:7]), ("year", target[:4])):
-        rows = [row for day, row in daily.items() if day.startswith(prefix) and row["minutes"]]
-        totals = {field: sum(row[field] for row in rows) for field in ("minutes", "home", "grid")}
-        totals["days_observed"] = len(rows)
-        totals["baseline_w"] = (
-            sum(row["baseline_w"] * row["minutes"] for row in rows) / totals["minutes"]
-            if rows else None
-        )
-        result[key] = totals
+    for day, data in days.items():
+        if day > target:
+            continue
+        row = data["consumption"] if "consumption" in data else daily_consumption(data.get("samples", []))
+        if row["minutes"]:
+            result[day] = row
     return result

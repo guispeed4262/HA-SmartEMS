@@ -1,6 +1,6 @@
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.3";
+import { showHuawei } from "./huawei-views.js?v=7.1.5";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -221,8 +221,7 @@ class SmartEMSPanel extends HTMLElement {
       if (id !== this.request) return;
       const firstLoad = !this.data;
       this.data = result;
-      const consumption = this.$("huawei").querySelector("smartems-consumption-card");
-      if (consumption) consumption.periods = result.consumption;
+      if (this.consumptionCard) this.consumptionCard.history = result;
       this.loadedDate = date;
       if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);
       if (!this.page || this.page === "forecast") this.plot();

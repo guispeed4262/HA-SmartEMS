@@ -1,4 +1,4 @@
-import "./consumption-card.js?v=7.1.3";
+import "./consumption-card.js?v=7.1.5";
 import "./battery-summary.js?v=7.1.2";
 
 const inverterFields = {
@@ -81,8 +81,8 @@ export async function showHuawei(panel, view) {
     if (request !== panel.huaweiRequest) return;
     for (const card of elements) card.hass = panel._hass;
     if (view === "overview") {
-      const consumption = document.createElement("smartems-consumption-card");
-      consumption.periods = panel.data?.consumption;
+      const consumption = panel.consumptionCard ??= document.createElement("smartems-consumption-card");
+      consumption.history = panel.data;
       elements.push(consumption);
     }
     box.replaceChildren(...elements);

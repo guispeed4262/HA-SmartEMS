@@ -10,7 +10,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .consumption import consumption_periods
+from .consumption import consumption_history
 from .monitor import Monitor
 
 PLATFORMS = ["sensor", "binary_sensor", "select", "button"]
@@ -47,7 +47,7 @@ def history(hass, connection, msg):
     connection.send_result(msg["id"], {
         **result, "today": dt_util.now().date().isoformat(),
         "zone": str(dt_util.DEFAULT_TIME_ZONE), "live": monitor.latest,
-        "consumption": consumption_periods(monitor.archive.days, dt_util.now().date()),
+        "consumption": consumption_history(monitor.archive.days, dt_util.now().date()),
         "battery_capacity": monitor.config.get("capacity"),
         "sources": {key: monitor.config[key] for key in (
             "pv_1", "pv_2", "ac_1", "ac_2", "grid_power", "actual_today", "battery_power", "battery_soc",
@@ -72,7 +72,7 @@ async def async_setup_entry(hass, entry):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
             sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
-            module_url=f"{STATIC}/smartems-panel.js?v=7.1.4", require_admin=True,
+            module_url=f"{STATIC}/smartems-panel.js?v=7.1.5", require_admin=True,
         )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:
