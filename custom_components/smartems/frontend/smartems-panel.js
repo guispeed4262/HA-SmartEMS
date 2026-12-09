@@ -1,6 +1,6 @@
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.8";
+import { showHuawei } from "./huawei-views.js?v=7.1.11";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -26,7 +26,8 @@ function localDate(value, zone) {
 class SmartEMSPanel extends HTMLElement {
   set hass(value) {
     this._hass = value;
-    for (const card of this.$("huawei")?.children || []) card.hass = value;
+    const cards = this.$("huawei")?.querySelectorAll(":scope > :not(.overview-totals), :scope > .overview-totals > *");
+    for (const card of cards || []) card.hass = value;
     if (this.isConnected && !this.timer) this.start();
   }
 
@@ -67,31 +68,40 @@ class SmartEMSPanel extends HTMLElement {
         #huawei[data-view="roof"]:not([hidden]){grid-template-columns:minmax(0,1fr)}
         main:has(#huawei[data-view="overview"]:not([hidden])){max-width:none}
         #huawei[data-view="overview"]:not([hidden]){
-          grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr);
+          grid-template-columns:repeat(6,minmax(0,1fr));
           grid-template-areas:
-            "tile-1 tile-2 meter"
-            "tile-3 tile-4 meter"
-            "tile-5 tile-6 battery"
-            "production production flow"
-            "consumption consumption consumption";
+            "grid-power grid-power today today battery battery"
+            "production production production flow flow flow"
+            "consumption consumption consumption consumption consumption consumption"
+            "totals totals totals totals totals totals";
           gap:10px;
         }
         #huawei[data-view="overview"] > *{min-width:0}
-        #huawei[data-view="overview"] > hui-tile-card{align-self:stretch}
+        #huawei[data-view="overview"] > :is(hui-tile-card,smartems-grid-power,smartems-battery-summary){align-self:stretch}
         @media(min-width:821px){#huawei[data-view="overview"] > smartems-energy-flow{align-self:stretch}}
         #huawei smartems-consumption-card{grid-area:consumption}
+        .overview-totals{grid-area:totals;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px}
         @media(max-width:820px){
           #huawei[data-view="overview"]:not([hidden]){
-            grid-template-columns:repeat(2,minmax(0,1fr));
+            grid-template-columns:repeat(3,minmax(0,1fr));
             grid-template-areas:
-              "tile-1 tile-2"
-              "tile-3 tile-4"
-              "tile-5 tile-6"
-              "meter meter"
-              "battery battery"
+              "grid-power today battery"
+              "production production production"
+              "flow flow flow"
+              "consumption consumption consumption"
+              "totals totals totals";
+          }
+        }
+        @media(max-width:520px){
+          #huawei[data-view="overview"]:not([hidden]){
+            grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+            grid-template-areas:
+              "grid-power grid-power"
+              "today battery"
               "production production"
               "flow flow"
-              "consumption consumption";
+              "consumption consumption"
+              "totals totals";
           }
         }
         small,#status{color:var(--secondary-text-color)}

@@ -1,3 +1,4 @@
+import "./grid-power-card.js?v=7.1.11";
 import "./consumption-card.js?v=7.1.5";
 import "./battery-summary.js?v=7.1.8";
 
@@ -34,19 +35,10 @@ export async function showHuawei(panel, view) {
     cards.push(card);
   };
   if (view === "overview") {
-    const totals = rows([
-      [acTotal, "Production AC"], [config.actual_today, "Aujourd’hui"],
-      ["sensor.solaire_production_mensuelle", "Ce mois"],
-      ["sensor.solaire_production_annuelle", "Cette année"],
-      [cumulative, "Depuis installation"], ["sensor.solaire_optimiseurs_en_ligne", "Optimiseurs en ligne"],
-    ]);
-    totals.forEach((entity, index) => addOverviewCard(`tile-${index + 1}`, {type: "tile", ...entity}));
-
-    const meter = rows([[config.grid_power, "Puissance réseau (signée)"],
-      [related(config.grid_power, "consommation"), "Import cumulé"],
-      [related(config.grid_power, "exporte"), "Export cumulé"]]);
-    if (meter.length) addOverviewCard("meter", {type: "entities", title: "Compteur Huawei",
-      show_header_toggle: false, entities: meter});
+    if (config.grid_power) addOverviewCard("grid-power", {type: "custom:smartems-grid-power",
+      entity: config.grid_power});
+    const [today] = rows([[config.actual_today, "Aujourd’hui"]]);
+    if (today) addOverviewCard("today", {type: "tile", ...today});
     if (config.battery_soc || config.battery_power) addOverviewCard("battery", {
       type: "custom:smartems-battery-summary",
       level: config.battery_soc, batteryPower: config.battery_power,
@@ -59,6 +51,14 @@ export async function showHuawei(panel, view) {
     if (config.pv_1 || config.grid_power || config.battery_power) {
       addOverviewCard("flow", {type: "custom:smartems-energy-flow", sources: config});
     }
+    const totals = rows([
+      [acTotal, "Production AC"],
+      ["sensor.solaire_production_mensuelle", "Ce mois"],
+      ["sensor.solaire_production_annuelle", "Cette année"],
+      [cumulative, "Depuis l’installation"],
+      ["sensor.solaire_optimiseurs_en_ligne", "Optimiseurs en ligne"],
+    ]);
+    for (const entity of totals) addOverviewCard("totals", {type: "tile", ...entity});
   }
   if (view === "inverters") {
     for (const n of [1, 2]) {
@@ -85,10 +85,22 @@ export async function showHuawei(panel, view) {
     if (view === "overview") {
       const consumption = panel.consumptionCard ??= document.createElement("smartems-consumption-card");
       consumption.history = panel.data;
-      elements.forEach((card, index) => { card.style.gridArea = areas[index]; });
-      elements.push(consumption);
+      const totals = document.createElement("div");
+      totals.className = "overview-totals";
+      const overview = [];
+      elements.forEach((card, index) => {
+        if (areas[index] === "totals") totals.append(card);
+        else {
+          card.style.gridArea = areas[index];
+          overview.push(card);
+        }
+      });
+      overview.push(consumption);
+      if (totals.childElementCount) overview.push(totals);
+      box.replaceChildren(...overview);
+    } else {
+      box.replaceChildren(...elements);
     }
-    box.replaceChildren(...elements);
   } catch {
     if (request === panel.huaweiRequest) box.textContent = "Cartes Home Assistant indisponibles. Ouvre le tableau de bord Photovoltaïque existant pour consulter ces mesures.";
   }
