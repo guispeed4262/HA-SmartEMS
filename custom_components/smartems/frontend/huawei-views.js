@@ -1,3 +1,5 @@
+import "./energy-flow.js?v=7.0.0-beta.8";
+
 const inverterFields = {
   rendement: "Rendement", production_quotidienne: "Aujourd’hui",
   production_cumulee: "Cumul", optimiseurs_en_ligne: "Optimiseurs",
@@ -47,6 +49,9 @@ export async function showHuawei(panel, view) {
       show_header_toggle: false, entities: meter});
     const [battery] = rows([[config.battery_soc, "Niveau de la batterie"]]);
     if (battery) status.push({type: "tile", ...battery});
+    if (config.pv_1 || config.grid_power || config.battery_power) {
+      status.push({type: "custom:smartems-energy-flow", sources: config});
+    }
     if (status.length) cards.push({type: "vertical-stack", cards: status});
   }
   if (view === "inverters") {
