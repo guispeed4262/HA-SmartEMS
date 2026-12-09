@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .consumption import daily_consumption
 from .engine import finance
 
 
@@ -42,7 +43,11 @@ class Archive:
         recent = (now.date() - timedelta(days=2)).isoformat()
         for day, data in self.days.items():
             samples = data.get("samples", [])
-            if day >= recent or not samples or "finance" in data:
+            if day >= recent or not samples:
+                continue
+            if "consumption" not in data:
+                data["consumption"] = daily_consumption(samples)
+            if "finance" in data:
                 continue
             data["finance"] = finance(samples)
             data["decisions"] = decision_history(samples)

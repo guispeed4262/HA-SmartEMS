@@ -1,6 +1,6 @@
-import { showRoof } from "./roof-view.js?v=7.1.2";
+import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.2";
+import { showHuawei } from "./huawei-views.js?v=7.1.3";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -61,6 +61,7 @@ class SmartEMSPanel extends HTMLElement {
         nav a{color:var(--primary-color);padding:10px}
         nav button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color)}
         #huawei:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
+        smartems-consumption-card{grid-column:1/-1}
         #huawei[data-view="roof"]:not([hidden]){grid-template-columns:minmax(0,1fr)}
         #huawei[data-view="overview"]:not([hidden]){max-width:1240px;margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         @media(max-width:700px){#huawei[data-view="overview"]:not([hidden]){grid-template-columns:minmax(0,1fr)}}
@@ -220,6 +221,8 @@ class SmartEMSPanel extends HTMLElement {
       if (id !== this.request) return;
       const firstLoad = !this.data;
       this.data = result;
+      const consumption = this.$("huawei").querySelector("smartems-consumption-card");
+      if (consumption) consumption.periods = result.consumption;
       this.loadedDate = date;
       if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);
       if (!this.page || this.page === "forecast") this.plot();

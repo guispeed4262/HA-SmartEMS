@@ -1,3 +1,4 @@
+import "./consumption-card.js?v=7.1.3";
 import "./battery-summary.js?v=7.1.2";
 
 const inverterFields = {
@@ -79,6 +80,11 @@ export async function showHuawei(panel, view) {
     const elements = cards.map(card => helpers.createCardElement(card));
     if (request !== panel.huaweiRequest) return;
     for (const card of elements) card.hass = panel._hass;
+    if (view === "overview") {
+      const consumption = document.createElement("smartems-consumption-card");
+      consumption.periods = panel.data?.consumption;
+      elements.push(consumption);
+    }
     box.replaceChildren(...elements);
   } catch {
     if (request === panel.huaweiRequest) box.textContent = "Cartes Home Assistant indisponibles. Ouvre le tableau de bord Photovoltaïque existant pour consulter ces mesures.";
