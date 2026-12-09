@@ -1,29 +1,18 @@
-"""Configuration flow for SmartEMS."""
-
+"""Local configuration."""
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
-from .const import (
-    DOMAIN, CONF_PV_1, CONF_PV_2, CONF_BATTERY_POWER, CONF_GRID_POWER,
-    CONF_SOC,
-)
-
-FIELDS = (CONF_PV_1, CONF_PV_2, CONF_BATTERY_POWER, CONF_GRID_POWER, CONF_SOC)
+from .const import DOMAIN
 
 class SmartEMSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Configure local source entities; do not connect to Modbus."""
-
     VERSION = 1
-
     async def async_step_user(self, user_input=None):
-        """Collect source entities for monitoring."""
         if user_input is not None:
             await self.async_set_unique_id("smartems_home")
             self._abort_if_unique_id_configured()
             return self.async_create_entry(title="HA SmartEMS", data=user_input)
-        schema = vol.Schema({
-            vol.Required(key): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor")
-            ) for key in FIELDS
-        })
-        return self.async_show_form(step_id="user", data_schema=schema)
+        sensor = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
+        schema = {vol.Required(k): sensor for k in ("pv_1","battery_power","grid_power","battery_soc")}
+        schema.update({vol.Optional(k): sensor for k in ("pv_2","ac_1","ac_2","solcast","open_meteo","forecast_remaining")})
+        schema.update({vol.Required("capacity"): vol.All(vol.Coerce(float),vol.Range(min=0.1)),vol.Required("peak"):vol.All(vol.Coerce(float),vol.Range(min=0)),vol.Required("offpeak"):vol.All(vol.Coerce(float),vol.Range(min=0)),vol.Required("injection"):vol.Coerce(float)})
+        return self.async_show_form(step_id="user",data_schema=vol.Schema(schema))
