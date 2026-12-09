@@ -1,6 +1,6 @@
-import { showRoof } from "./roof-view.js?v=7.1.0";
+import { showRoof } from "./roof-view.js?v=7.1.1";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.0";
+import { showHuawei } from "./huawei-views.js?v=7.1.1";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
