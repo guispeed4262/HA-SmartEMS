@@ -82,7 +82,7 @@ class SmartEMSPanel extends HTMLElement {
           <button data-page="inverters">Onduleurs</button>
           <button data-page="roof">Panneaux</button>
           <button data-page="history">Historique</button>
-          <button data-page="forecast" aria-pressed="true">Prévisions et simulation</button>
+          <button data-page="forecast">Prévisions et simulation</button>
           <a id="legacy-dashboard" hidden>Tableau photovoltaïque d’origine</a>
         </nav>
         <div id="huawei" hidden></div>
@@ -94,7 +94,7 @@ class SmartEMSPanel extends HTMLElement {
             <button id="today">Aujourd’hui</button><button id="tomorrow">Demain</button>
             <label>Capture <select id="reference"><option value="latest">Dernière</option><option value="morning">Matin</option><option value="previous">Veille</option></select></label>
             <label>Vue <select id="view"><option value="forecast">Prévisions et réel</option><option value="power">Puissances</option></select></label>
-            <label>Graphique <select id="type"><option value="bar">Histogramme</option><option value="line">Courbes</option></select></label>
+            <label>Graphique <select id="type"><option value="line" selected>Courbes</option><option value="bar">Histogramme</option></select></label>
             <button id="export" disabled>Exporter en CSV</button>
           </div>
           <div id="status" role="status"></div><div id="chart" aria-label="Graphique énergétique"></div>
@@ -155,10 +155,11 @@ class SmartEMSPanel extends HTMLElement {
     }
     if (forecast) this.plot();
     else if (page === "roof") showRoof(this);
-    else showHuawei(this, page);
+    else if (this.data) showHuawei(this, page);
   }
 
   start() {
+    this.showPage("overview");
     this.legacyDashboard = this.findLegacyDashboard();
     if (!this.$("date").value) this.choose(0);
     else this.load();
