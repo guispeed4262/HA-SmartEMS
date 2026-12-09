@@ -52,10 +52,16 @@ class Archive:
         forecasts = self.day(target)["forecasts"]
         key = f"{provider}/{kind}"
         prior = forecasts.get(key)
-        if prior and (prior["captured"] > captured or (kind != "latest" and fresh is False and prior.get("fresh") is not False)):
-            return
-        if prior and any(prior["series"].values()) and not any(series.values()):
-            return
+        if prior:
+            prior_has_detail = any(prior["series"].values())
+            has_detail = any(series.values())
+            if prior_has_detail and not has_detail:
+                return
+            backfill_detail = has_detail and not prior_has_detail
+            if prior["captured"] > captured and not backfill_detail:
+                return
+            if kind != "latest" and fresh is False and prior.get("fresh") is not False:
+                return
         forecasts[key] = {"captured": captured, "series": series, "total": total, "fresh": fresh}
 
     def query(self, target, kind):

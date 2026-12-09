@@ -1,3 +1,4 @@
+import { showRoof } from "./roof-view.js?v=7.0.0-beta.4";
 import "./vendor/echarts.min.js";
 import { showHuawei } from "./huawei-views.js?v=7.0.0-beta.3";
 
@@ -60,6 +61,7 @@ class SmartEMSPanel extends HTMLElement {
         nav a{color:var(--primary-color);padding:10px}
         nav button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color)}
         #huawei:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
+        #huawei[data-view="roof"]:not([hidden]){grid-template-columns:minmax(0,1fr)}
         #huawei[data-view="overview"]:not([hidden]){max-width:1240px;margin-inline:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
         @media(max-width:700px){#huawei[data-view="overview"]:not([hidden]){grid-template-columns:minmax(0,1fr)}}
         small,#status{color:var(--secondary-text-color)}
@@ -76,6 +78,7 @@ class SmartEMSPanel extends HTMLElement {
         <nav aria-label="Vues SmartEMS">
           <button data-page="overview">Vue générale</button>
           <button data-page="inverters">Onduleurs</button>
+          <button data-page="roof">Panneaux</button>
           <button data-page="history">Historique</button>
           <button data-page="forecast" aria-pressed="true">Prévisions et simulation</button>
           <a id="legacy-dashboard" hidden>Tableau photovoltaïque d’origine</a>
@@ -121,11 +124,12 @@ class SmartEMSPanel extends HTMLElement {
       button.setAttribute("aria-pressed", String(button.dataset.page === page));
     }
     if (forecast) this.plot();
+    else if (page === "roof") showRoof(this);
     else showHuawei(this, page);
   }
 
   start() {
-    this.findLegacyDashboard();
+    this.legacyDashboard = this.findLegacyDashboard();
     if (!this.$("date").value) this.choose(0);
     else this.load();
     this.timer = setInterval(() => this.load(), 60_000);
@@ -141,6 +145,7 @@ class SmartEMSPanel extends HTMLElement {
       const link = this.$("legacy-dashboard");
       link.href = "/" + dashboard.url_path;
       link.hidden = false;
+      return dashboard.url_path;
     } catch {
       // The original dashboard remains accessible through Home Assistant navigation.
     }
@@ -167,7 +172,7 @@ class SmartEMSPanel extends HTMLElement {
       const firstLoad = !this.data;
       this.data = result;
       this.loadedDate = date;
-      if (firstLoad && this.page && this.page !== "forecast") showHuawei(this, this.page);
+      if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);
       if (!this.page || this.page === "forecast") this.plot();
     } catch (error) {
       if (id !== this.request) return;
