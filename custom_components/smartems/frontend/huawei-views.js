@@ -42,8 +42,12 @@ export async function showHuawei(panel, view) {
     const meter = rows([[config.grid_power, "Puissance réseau (signée)"],
       [related(config.grid_power, "consommation"), "Import cumulé"],
       [related(config.grid_power, "exporte"), "Export cumulé"]]);
-    if (meter.length) cards.push({ type: "entities", title: "Compteur Huawei",
-      show_header_toggle: false, entities: meter });
+    const status = [];
+    if (meter.length) status.push({type: "entities", title: "Compteur Huawei",
+      show_header_toggle: false, entities: meter});
+    const [battery] = rows([[config.battery_soc, "Niveau de la batterie"]]);
+    if (battery) status.push({type: "tile", ...battery});
+    if (status.length) cards.push({type: "vertical-stack", cards: status});
   }
   if (view === "inverters") {
     for (const n of [1, 2]) {
