@@ -82,10 +82,10 @@ class SmartEMSPanel extends HTMLElement {
         <header><div><button id="menu" aria-label="Ouvrir le menu Home Assistant">☰</button><h1>SmartEMS</h1></div><small>Simulation</small></header>
         <nav aria-label="Vues SmartEMS">
           <button data-page="overview">Vue générale</button>
+          <button data-page="forecast">Prévisions et simulation</button>
           <button data-page="inverters">Onduleurs</button>
           <button data-page="roof">Panneaux</button>
           <button data-page="history">Historique</button>
-          <button data-page="forecast">Prévisions et simulation</button>
           <a id="legacy-dashboard" hidden>Tableau photovoltaïque d’origine</a>
         </nav>
         <div id="huawei" hidden></div>
