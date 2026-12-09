@@ -50,13 +50,15 @@ class SmartEMSPanel extends HTMLElement {
       <style>
         :host{display:block;color:var(--primary-text-color);background:var(--primary-background-color);min-height:100%}
         main{max-width:1320px;margin:auto;padding:20px;box-sizing:border-box;font:inherit}
-        header,.controls,.tiles{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+        header,.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
         h1{font-size:24px;margin:6px 0} header{justify-content:space-between}
         header>div{display:flex;align-items:center;gap:10px}
         .controls,.tiles{margin:16px 0}
-        .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));align-items:stretch}
+        .tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(108px,1fr);gap:8px;overflow-x:auto;align-items:stretch}
+        .tiles article{padding:9px 10px;display:grid;align-content:space-between;gap:4px;line-height:1.2}
+        .tiles small{font-size:.75rem}
+        .tiles strong{display:block;font-size:.95rem;font-variant-numeric:tabular-nums;overflow-wrap:break-word}
         article,section{padding:16px;border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color)}
-        article strong{display:block;font-size:clamp(16px,2vw,20px);margin-top:8px;overflow-wrap:anywhere}
         nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
         nav[hidden]{display:none}
         nav a{color:var(--primary-color);padding:10px}
@@ -118,7 +120,7 @@ class SmartEMSPanel extends HTMLElement {
         </nav>
         <div id="huawei" hidden></div>
         <div id="forecast">
-        <div class="tiles" id="tiles"></div>
+        <div class="tiles" id="tiles" role="region" aria-label="Indicateurs des prévisions" tabindex="0"></div>
         <section>
           <div class="controls">
             <div class="date-navigation" role="group" aria-label="Navigation par date">
@@ -309,22 +311,28 @@ class SmartEMSPanel extends HTMLElement {
       ? (power ? "" : [status, missing].filter(Boolean).join(" · "))
       : ["Aucune série disponible pour cette date et cette vue.", missing].filter(Boolean).join(" ");
     const currency = finance.observed_minutes ? format(finance.net_cost) + " €" : "—";
+    const shortDecision = {
+      native: "Mode Huawei",
+      consider_preserving_for_peak: "Réserve HP",
+      insufficient_data: "Données insuffisantes",
+    }[live.decision];
     const tiles = [
       ["Batterie", format(live.soc) + " %"], ["Tarif actuel", format(live.tariff, 5) + " €/kWh"],
-      ["Décision simulée", decisions[live.decision] || "—"],
-      ["Solcast · date sélectionnée", format(forecasts.solcast?.total) + " kWh"],
-      ["Open-Meteo · date sélectionnée", format(forecasts.open_meteo?.total) + " kWh"],
-      ["Réel · date sélectionnée", format(actual_total) + " kWh"],
-      ["Coût net estimé · date sélectionnée", currency],
-      ["Import / revenu injection estimés", finance.observed_minutes
+      ["Décision simulée", shortDecision || "—", decisions[live.decision]],
+      ["Solcast", format(forecasts.solcast?.total) + " kWh"],
+      ["Open-Meteo", format(forecasts.open_meteo?.total) + " kWh"],
+      ["Production réelle", format(actual_total) + " kWh"],
+      ["Coût net estimé", currency],
+      ["Import / injection", finance.observed_minutes
         ? format(finance.import_cost) + " € / " + format(finance.export_income) + " €" : "—"],
-      ["Fin de journée · Solcast / Open-Meteo", format(live.solcast_end_of_day) + " / " + format(live.open_meteo_end_of_day) + " kWh"],
+      ["Fin de jour · S / OM", format(live.solcast_end_of_day) + " / " + format(live.open_meteo_end_of_day) + " kWh", "Estimation de fin de journée · Solcast / Open-Meteo"],
     ];
-    this.$("tiles").replaceChildren(...tiles.map(([label, value]) => {
+    this.$("tiles").replaceChildren(...tiles.map(([label, value, detail]) => {
       const card = document.createElement("article");
       const title = document.createElement("small");
       const content = document.createElement("strong");
       title.textContent = label;
+      if (detail) card.title = detail;
       content.textContent = value;
       card.append(title, content);
       return card;
