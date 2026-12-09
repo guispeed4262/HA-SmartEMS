@@ -69,13 +69,15 @@
           "peak_hours": "Heures pleines, p. ex. 7-11,17-22",
           "weekdays_only": "Heures pleines du lundi au vendredi uniquement",
           "legacy_import": "Importer l’historique V6.1 disponible",
-          "solcast_cache": "Lire le détail horaire depuis le cache Solcast"
+          "solcast_cache": "Lire le détail horaire depuis le cache Solcast",
+          "viewer_user_id": "Compte SmartEMS en lecture seule"
         }
       }
     },
     "error": {
       "invalid_hours": "Saisissez des plages telles que 7-11,17-22.",
-      "duplicate_source": "Sélectionnez un capteur différent."
+      "duplicate_source": "Sélectionnez un capteur différent.",
+      "invalid_viewer": "Sélectionnez un compte Home Assistant actif."
     }
   }
 }

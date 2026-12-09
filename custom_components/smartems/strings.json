@@ -69,13 +69,15 @@
           "peak_hours": "Peak hours, e.g. 7-11,17-22",
           "weekdays_only": "Peak hours apply on weekdays only",
           "legacy_import": "Import available V6.1 history",
-          "solcast_cache": "Read hourly detail from the Solcast cache"
+          "solcast_cache": "Read hourly detail from the Solcast cache",
+          "viewer_user_id": "Read-only SmartEMS account"
         }
       }
     },
     "error": {
       "invalid_hours": "Enter ranges such as 7-11,17-22.",
-      "duplicate_source": "Select a different sensor."
+      "duplicate_source": "Select a different sensor.",
+      "invalid_viewer": "Select an active Home Assistant account."
     }
   }
 }

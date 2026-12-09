@@ -28,7 +28,7 @@ def parse_hours(text):
     return hours
 
 
-def schema(base):
+def schema(base, viewers=None):
     sensor = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
     fields = {}
     for key in SOURCES:
@@ -44,6 +44,14 @@ def schema(base):
             maximum = 100 if key == "minimum_soc" else 1_000_000
             validator = vol.All(vol.Coerce(float), vol.Range(min=minimum, max=maximum))
         fields[vol.Required(key, default=base.get(key, default))] = validator
+    if viewers is not None:
+        allowed = {option["value"] for option in viewers}
+        default = base.get("viewer_user_id", "admin_only")
+        fields[vol.Required("viewer_user_id", default=default if default in allowed else "admin_only")] = (
+            selector.SelectSelector(selector.SelectSelectorConfig(
+                options=viewers, mode=selector.SelectSelectorMode.DROPDOWN,
+            ))
+        )
     return vol.Schema(fields)
 
 
@@ -77,13 +85,21 @@ class SmartEMSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class SmartEMSOptions(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
+        users = await self.hass.auth.async_get_users()
+        viewers = [{"value": "admin_only", "label": "Administrateurs uniquement"}]
+        viewers.extend({"value": user.id, "label": user.name or user.id}
+                       for user in users if user.is_active and not user.system_generated and not user.is_admin)
         errors = errors_for(user_input) if user_input is not None else {}
+        if user_input is not None and user_input.get("viewer_user_id", "admin_only") not in {v["value"] for v in viewers}:
+            errors["viewer_user_id"] = "invalid_viewer"
         if user_input is not None and not errors:
             data = dict(user_input)
+            if data.get("viewer_user_id") == "admin_only":
+                data.pop("viewer_user_id")
             if "strategy" in self.config_entry.data:
                 data["strategy"] = self.config_entry.data["strategy"]
             self.hass.config_entries.async_update_entry(self.config_entry, data=data)
             return self.async_create_entry(title="", data={})
         return self.async_show_form(
-            step_id="init", data_schema=schema(user_input or self.config_entry.data), errors=errors,
+            step_id="init", data_schema=schema(user_input or self.config_entry.data, viewers), errors=errors,
         )

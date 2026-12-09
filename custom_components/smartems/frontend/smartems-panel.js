@@ -58,6 +58,7 @@ class SmartEMSPanel extends HTMLElement {
         article,section{padding:16px;border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color)}
         article strong{display:block;font-size:clamp(16px,2vw,20px);margin-top:8px;overflow-wrap:anywhere}
         nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+        nav[hidden]{display:none}
         nav a{color:var(--primary-color);padding:10px}
         nav button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color)}
         #huawei:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;align-items:start}
@@ -106,7 +107,8 @@ class SmartEMSPanel extends HTMLElement {
       </style>
       <main>
         <header><div><button id="menu" aria-label="Ouvrir le menu Home Assistant">☰</button><h1>SmartEMS</h1></div><small>Simulation</small></header>
-        <nav aria-label="Vues SmartEMS">
+        <p id="panel-access" role="status" hidden></p>
+        <nav id="view-navigation" aria-label="Vues SmartEMS" hidden>
           <button data-page="overview">Vue générale</button>
           <button data-page="forecast">Prévisions et simulation</button>
           <button data-page="inverters">Onduleurs</button>
@@ -247,13 +249,23 @@ class SmartEMSPanel extends HTMLElement {
       if (id !== this.request) return;
       const firstLoad = !this.data;
       this.data = result;
+      this.$("view-navigation").hidden = false;
+      this.$("panel-access").hidden = true;
       if (this.consumptionCard) this.consumptionCard.history = result;
       this.loadedDate = date;
       if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);
-      if (!this.page || this.page === "forecast") this.plot();
+      if (!this.page || this.page === "forecast") {
+        this.$("forecast").hidden = false;
+        this.plot();
+      }
     } catch (error) {
       if (id !== this.request) return;
       this.data = null;
+      const access = this.$("panel-access");
+      access.hidden = false;
+      access.textContent = error.code === "unauthorized"
+        ? "Ce compte n’a pas accès à SmartEMS."
+        : "Impossible de charger les données SmartEMS.";
       this.chart?.clear();
       this.$("export").disabled = true;
       this.$("tiles").replaceChildren();
@@ -262,6 +274,12 @@ class SmartEMSPanel extends HTMLElement {
       this.$("accuracy-period").textContent = "";
       this.$("audit").replaceChildren();
       this.$("status").textContent = error.message || "Historique indisponible.";
+      if (error.code === "unauthorized") {
+        this.huaweiRequest = (this.huaweiRequest || 0) + 1;
+        this.$("view-navigation").hidden = true;
+        this.$("huawei").replaceChildren();
+        this.$("forecast").hidden = true;
+      }
     }
   }
 

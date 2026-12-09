@@ -1,6 +1,7 @@
 """Capture monitoring and forecast data on demand."""
 from homeassistant.components.button import ButtonEntity
 
+from .access import require_admin_context
 from .const import DOMAIN
 
 
@@ -14,6 +15,7 @@ class Capture(ButtonEntity):
         self._attr_device_info = {"identifiers": {(DOMAIN, entry.entry_id)}, "name": "HA SmartEMS"}
 
     async def async_press(self):
+        await require_admin_context(self.hass, self._context)
         await self.monitor.tick()
 
 

@@ -9,6 +9,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.util import dt as dt_util
 
+from .access import can_view
 from .const import DOMAIN
 from .consumption import consumption_history
 from .monitor import Monitor
@@ -31,17 +32,17 @@ async def async_setup(hass, config):
 })
 @callback
 def history(hass, connection, msg):
-    if not connection.user.is_admin:
-        connection.send_error(msg["id"], "unauthorized", "Administrator access is required")
+    monitor = next(iter(hass.data.get(DOMAIN, {}).values()), None)
+    if not can_view(connection.user, monitor.config if monitor else {}):
+        connection.send_error(msg["id"], "unauthorized", "SmartEMS access is restricted")
+        return
+    if monitor is None:
+        connection.send_error(msg["id"], "not_loaded", "SmartEMS is loading")
         return
     try:
         target = date.fromisoformat(msg["date"]).isoformat()
     except ValueError:
         connection.send_error(msg["id"], "invalid_date", "Use YYYY-MM-DD")
-        return
-    monitor = next(iter(hass.data.get(DOMAIN, {}).values()), None)
-    if monitor is None:
-        connection.send_error(msg["id"], "not_loaded", "SmartEMS is loading")
         return
     result = monitor.archive.query(target, msg["reference"])
     connection.send_result(msg["id"], {
@@ -72,7 +73,8 @@ async def async_setup_entry(hass, entry):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
             sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
-            module_url=f"{STATIC}/smartems-panel.js?v=7.1.8", require_admin=True,
+            module_url=f"{STATIC}/smartems-panel.js?v=7.1.9",
+            require_admin=not bool(entry.data.get("viewer_user_id")),
         )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except Exception:

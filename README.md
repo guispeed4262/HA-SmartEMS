@@ -9,6 +9,10 @@ Home Assistant custom integration for Huawei Solar, Solcast and Open-Meteo. Vers
 3. Dans **Paramètres → Appareils et services → Ajouter une intégration**, sélectionner **HA SmartEMS**. Une installation SmartEMS existante se configure via ses options.
 4. Ouvrir **SmartEMS** dans la barre latérale avec un compte administrateur.
 
+## Accès kiosque
+
+Dans les options de l’intégration, sélectionnez **Compte SmartEMS en lecture seule**, puis le compte Home Assistant dédié au kiosque. Les administrateurs et ce compte peuvent consulter le panneau. Le réglage expose l’entrée de menu aux comptes non administrateurs, et SmartEMS contrôle l’accès aux données côté serveur. Les réglages, la stratégie de simulation et la capture manuelle sont réservés aux administrateurs et aux automatismes système pour les actions qui les prennent en charge. La carte Toiture dépend également de l’accès du compte au tableau Photovoltaïque d’origine.
+
 ## Sources et tarifs
 
 | Champ | Capteur à sélectionner |

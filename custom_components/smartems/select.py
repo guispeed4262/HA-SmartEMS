@@ -2,6 +2,7 @@
 from homeassistant.components.select import SelectEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .access import require_admin_context
 from .const import DOMAIN
 
 
@@ -21,6 +22,7 @@ class Strategy(CoordinatorEntity, SelectEntity):
         return self.coordinator.config.get("strategy", "peak_reserve")
 
     async def async_select_option(self, option):
+        await require_admin_context(self.hass, self._context)
         self.hass.config_entries.async_update_entry(self.entry, data=self.entry.data | {"strategy": option})
 
 
