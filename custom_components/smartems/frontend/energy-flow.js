@@ -1,6 +1,6 @@
 const number = new Intl.NumberFormat("fr-BE", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
-function reading(states, id, units) {
+export function reading(states, id, units) {
   const state = states[id];
   const scale = units[state?.attributes?.unit_of_measurement];
   if (!state?.state?.trim() || scale === undefined) return null;

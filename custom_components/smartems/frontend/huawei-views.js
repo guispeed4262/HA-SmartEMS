@@ -1,4 +1,4 @@
-import "./energy-flow.js?v=7.1.1";
+import "./battery-summary.js?v=7.1.2";
 
 const inverterFields = {
   rendement: "Rendement", production_quotidienne: "Aujourd’hui",
@@ -47,8 +47,11 @@ export async function showHuawei(panel, view) {
     const status = [];
     if (meter.length) status.push({type: "entities", title: "Compteur Huawei",
       show_header_toggle: false, entities: meter});
-    const [battery] = rows([[config.battery_soc, "Niveau de la batterie"]]);
-    if (battery) status.push({type: "tile", ...battery});
+    if (config.battery_soc || config.battery_power) status.push({
+      type: "custom:smartems-battery-summary",
+      level: config.battery_soc, batteryPower: config.battery_power,
+      capacity: panel.data?.battery_capacity,
+    });
     if (config.pv_1 || config.grid_power || config.battery_power) {
       status.push({type: "custom:smartems-energy-flow", sources: config});
     }
