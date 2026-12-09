@@ -68,7 +68,9 @@ class SmartEMSPanel extends HTMLElement {
         button,input,select{font:inherit;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:8px;padding:8px;min-height:40px;box-sizing:border-box}
         button{cursor:pointer} button:disabled{cursor:default;opacity:.5}
         #chart{height:clamp(340px,55vh,620px);width:100%}
-        #accuracy{overflow:auto}
+        .table-scroll{overflow:auto;margin-top:12px}
+        summary{cursor:pointer;font-weight:600;padding-block:6px}
+        #reliability-periods button[aria-pressed=true]{border-color:var(--primary-color);color:var(--primary-color)}
         table{width:100%;border-collapse:collapse;white-space:nowrap}
         td,th{text-align:right;padding:8px;border-top:1px solid var(--divider-color)}
         td:first-child,th:first-child{text-align:left}
@@ -97,7 +99,29 @@ class SmartEMSPanel extends HTMLElement {
           </div>
           <div id="status" role="status"></div><div id="chart" aria-label="Graphique énergétique"></div>
         </section>
-        <section id="accuracy"></section>
+        <section id="hourly-section">
+          <details>
+            <summary>Données horaires · kWh</summary>
+            <div class="table-scroll">
+              <table><thead><tr><th>Heure</th><th>P10</th><th>P50</th><th>P90</th><th>Open-Meteo</th><th>Huawei</th><th>Écart Solcast / Open-Meteo</th></tr></thead><tbody id="hourly"></tbody></table>
+            </div>
+            <small>Écart = prévision moins production mesurée. Solcast utilise P50.</small>
+          </details>
+        </section>
+        <section>
+          <details open>
+            <summary>Fiabilité journalière</summary>
+            <div id="reliability-periods" class="controls" role="group" aria-label="Période de fiabilité">
+              <button data-period="7">7 j</button><button data-period="30" aria-pressed="true">30 j</button>
+              <button data-period="90">90 j</button><button data-period="365">365 j</button>
+            </div>
+            <div class="table-scroll">
+              <table><thead><tr><th>Référence</th><th>Jours communs</th><th>MAE Solcast</th><th>MAE Open-Meteo</th><th>Biais Solcast / Open-Meteo</th><th>Meilleur</th></tr></thead><tbody id="accuracy"></tbody></table>
+            </div>
+            <small id="accuracy-period"></small>
+            <small>MAE = erreur absolue moyenne en kWh. Un biais positif indique une surestimation. Seuls les jours terminés avec deux références fraîches sont comparés.</small>
+          </details>
+        </section>
         <section><details><summary>Journal des décisions simulées</summary><ul id="audit"></ul></details></section>
         </div>
       </main>`;
@@ -107,6 +131,12 @@ class SmartEMSPanel extends HTMLElement {
     for (const id of ["date", "reference"]) this.$(id).onchange = () => this.load();
     for (const id of ["type", "view"]) this.$(id).onchange = () => this.plot();
     this.$("export").onclick = () => this.exportCsv();
+    for (const button of this.shadowRoot.querySelectorAll("[data-period]")) {
+      button.onclick = () => {
+        this.reliabilityPeriod = Number(button.dataset.period);
+        this.renderAccuracy();
+      };
+    }
     for (const button of this.shadowRoot.querySelectorAll("[data-page]")) {
       button.onclick = () => this.showPage(button.dataset.page);
     }
@@ -181,6 +211,8 @@ class SmartEMSPanel extends HTMLElement {
       this.$("export").disabled = true;
       this.$("tiles").replaceChildren();
       this.$("accuracy").replaceChildren();
+      this.$("hourly").replaceChildren();
+      this.$("accuracy-period").textContent = "";
       this.$("audit").replaceChildren();
       this.$("status").textContent = error.message || "Historique indisponible.";
     }
@@ -188,7 +220,7 @@ class SmartEMSPanel extends HTMLElement {
 
   plot() {
     if (!this.data) return;
-    const { live, finance, forecasts, zone, actual, actual_total, samples, accuracy } = this.data;
+    const { live, finance, forecasts, zone, actual, actual_total, samples } = this.data;
     const power = this.$("view").value === "power";
     const source = power
       ? Object.fromEntries(["pv_dc", "battery", "grid", "house"].map(key => [key, Object.fromEntries(samples.map(row => [row.time, row[key]]))]))
@@ -232,15 +264,10 @@ class SmartEMSPanel extends HTMLElement {
       card.append(title, content);
       return card;
     }));
-    const acc = this.$("accuracy");
-    acc.innerHTML = "<h3>Fiabilité des prévisions</h3><table><thead><tr><th>Période</th><th>Jours communs</th><th>MAE Solcast</th><th>MAE Open-Meteo</th><th>Biais Solcast</th><th>Biais Open-Meteo</th></tr></thead><tbody></tbody></table><small>Erreurs en kWh. Un biais positif indique une surestimation.</small>";
-    for (const [days, stats] of Object.entries(accuracy)) {
-      const row = acc.querySelector("tbody").insertRow();
-      for (const value of [days + " j", stats.days, ...["mae", "bias"].flatMap(key => [0, 1].map(i => format(stats.models[i]?.[key])))]) {
-        row.insertCell().textContent = value;
-      }
-    }
     const hour = new Intl.DateTimeFormat("fr-BE", { timeZone: zone, hour: "2-digit", minute: "2-digit", timeZoneName: "shortOffset" });
+    this.$("hourly-section").hidden = power;
+    if (!power) this.renderHourly(hour);
+    this.renderAccuracy();
     this.$("audit").replaceChildren(...(this.data.decisions?.length ? this.data.decisions : [null]).map(row => {
       const item = document.createElement("li");
       item.textContent = row
@@ -268,6 +295,44 @@ class SmartEMSPanel extends HTMLElement {
         data: this.times.map(t => source[key][t] ?? null), showSymbol: false,
       })),
     }, true);
+  }
+
+  appendRow(table, values) {
+    const row = table.insertRow();
+    for (const value of values) row.insertCell().textContent = value;
+  }
+
+  renderHourly(hour) {
+    const table = this.$("hourly");
+    table.replaceChildren();
+    const keys = ["p10", "p50", "p90", "open_meteo", "actual"];
+    for (const time of this.times) {
+      const values = keys.map(key => this.source[key]?.[time]);
+      const actual = values[4];
+      const errors = [values[1], values[3]].map(value =>
+        format(Number.isFinite(actual) && Number.isFinite(value) ? value - actual : undefined));
+      this.appendRow(table, [hour.format(new Date(time)), ...values.map(value => format(value)), errors.join(" / ")]);
+    }
+    if (!this.times.length) this.appendRow(table, ["Aucune donnée horaire"]);
+  }
+
+  renderAccuracy() {
+    if (!this.data) return;
+    const days = this.reliabilityPeriod ?? 30;
+    for (const button of this.shadowRoot.querySelectorAll("[data-period]")) {
+      button.setAttribute("aria-pressed", String(Number(button.dataset.period) === days));
+    }
+    const table = this.$("accuracy");
+    table.replaceChildren();
+    this.$("accuracy-period").textContent = `${days} jours précédant le ${this.loadedDate}. `;
+    for (const [key, label] of [["morning", "Matin"], ["previous", "Veille"]]) {
+      const stats = this.data.accuracy?.[key]?.[days];
+      const [solcast, meteo] = stats?.models ?? [];
+      const winner = !solcast || !meteo ? "—" : Math.abs(solcast.mae - meteo.mae) < 1e-9
+        ? "Égalité" : solcast.mae < meteo.mae ? "Solcast" : "Open-Meteo";
+      this.appendRow(table, [label, stats?.days ?? 0, format(solcast?.mae), format(meteo?.mae),
+        format(solcast?.bias) + " / " + format(meteo?.bias), winner]);
+    }
   }
 
   exportCsv() {

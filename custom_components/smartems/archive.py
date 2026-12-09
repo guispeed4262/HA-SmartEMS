@@ -73,7 +73,7 @@ class Archive:
             "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
             "finance": day["finance"] if "finance" in day else finance(day.get("samples", [])),
             "decisions": day["decisions"] if "decisions" in day else decision_history(day.get("samples", [])),
-            "accuracy": self.accuracy(target, kind),
+            "accuracy": {reference: self.accuracy(target, reference) for reference in ("morning", "previous")},
         }
 
     def accuracy(self, target, kind):
@@ -89,7 +89,7 @@ class Archive:
                 errors = []
                 for provider in ("solcast", "open_meteo"):
                     entry = data["forecasts"].get(f"{provider}/{kind}", {})
-                    if entry.get("total") is None or entry.get("fresh") is False:
+                    if entry.get("total") is None or entry.get("fresh") is not True:
                         break
                     errors.append(entry["total"] - actual)
                 if len(errors) == 2:
