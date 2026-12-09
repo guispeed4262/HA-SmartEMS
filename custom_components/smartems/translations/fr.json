@@ -1,0 +1,20 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurer HA SmartEMS",
+        "description": "Version de prévisualisation en lecture seule. Sélectionnez les capteurs existants Huawei Solar.",
+        "data": {
+          "pv_1": "Entrée PV DC - onduleur 1",
+          "pv_2": "Entrée PV DC - onduleur 2",
+          "battery_power": "Puissance charge/décharge batterie",
+          "grid_power": "Puissance active signée du réseau",
+          "battery_soc": "État de charge batterie"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "SmartEMS est déjà configuré."
+    }
+  }
+}
