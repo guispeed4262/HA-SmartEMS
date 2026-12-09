@@ -1,0 +1,13 @@
+"""Constants for the HA SmartEMS integration."""
+
+DOMAIN = "smartems"
+CONF_PV_1 = "pv_1"
+CONF_PV_2 = "pv_2"
+CONF_BATTERY_POWER = "battery_power"
+CONF_GRID_POWER = "grid_power"
+CONF_SOC = "battery_soc"
+DEFAULT_PV_1 = "sensor.grenier_onduleur_puissance_d_entree"
+DEFAULT_PV_2 = "sensor.onduleur_puissance_d_entree"
+DEFAULT_BATTERY = "sensor.batteries_puissance_de_charge_decharge"
+DEFAULT_GRID = "sensor.mesure_du_courant_puissance_active"
+DEFAULT_SOC = "sensor.batteries_etat_de_la_capacite"
