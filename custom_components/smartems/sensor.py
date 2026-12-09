@@ -1,71 +1,58 @@
-"""Read-only energy flow sensors for SmartEMS."""
-
-from __future__ import annotations
-
+"""Live local energy sensors."""
 from homeassistant.components.sensor import SensorEntity, SensorDeviceClass, SensorStateClass
-from homeassistant.const import UnitOfPower
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.core import callback
-from homeassistant.helpers.restore_state import RestoreEntity
-from .const import DOMAIN, CONF_PV_1, CONF_PV_2, CONF_BATTERY_POWER, CONF_GRID_POWER, CONF_SOC
+from .engine import finite, house_load
+from .const import DOMAIN
 
-class SmartEMSPowerSensor(SensorEntity):
-    """Calculate a solar estimate from PV DC inputs only.
-
-    Note: PV input is DC power, NOT exact PV AC yield. AC energy and historical
-    production must be validated separately before migration of V6.1 metrics.
-    """
-
+class Power(SensorEntity):
     _attr_has_entity_name = True
-    _attr_native_unit_of_measurement = UnitOfPower.WATT
+    _attr_should_poll = False
     _attr_device_class = SensorDeviceClass.POWER
     _attr_state_class = SensorStateClass.MEASUREMENT
-
-    def __init__(self, hass, entry, name, key, source_ids, compute):
-        self.hass = hass
-        self._entry = entry
-        self._attr_name = name
-        self._attr_unique_id = f"{entry.entry_id}_{key}"
-        self._source_ids = source_ids
-        self._compute = compute
-        self._attr_native_value = None
-
-    @property
-    def device_info(self):
-        return {"identifiers": {(DOMAIN, self._entry.entry_id)}, "name": "HA SmartEMS", "manufacturer": "Community"}
-
-    def _value(self, entity_id):
-        state = self.hass.states.get(entity_id)
-        if state is None or state.state in ("unknown", "unavailable"):
-            return None
-        try:
-            return float(state.state)
-        except (ValueError, TypeError):
-            return None
-
+    _attr_native_unit_of_measurement = "W"
+    def __init__(self,hass,entry,key,name,ids,fn):
+        self.hass=hass
+        self._attr_unique_id=entry.entry_id+"_"+key
+        self._attr_name=name
+        self._attr_device_info={"identifiers":{(DOMAIN,entry.entry_id)},"name":"HA SmartEMS"}
+        self.ids=ids
+        self.fn=fn
     @callback
-    def _refresh(self, *_):
-        values = [self._value(eid) for eid in self._source_ids]
-        if any(value is None for value in values):
-            self._attr_native_value = None
-        else:
-            self._attr_native_value = round(self._compute(*values), 1)
+    def refresh(self,*args):
+        values=[]
+        for eid in self.ids:
+            s=self.hass.states.get(eid)
+            v=finite(s.state) if s else None
+            unit=s.attributes.get("unit_of_measurement") if s else None
+            values.append(v*(1000 if unit=="kW" else 1) if v is not None and unit in ("W","kW") else None)
+        self._attr_available=all(v is not None for v in values)
+        self._attr_native_value=round(self.fn(*values),1) if self._attr_available else None
         self.async_write_ha_state()
-
     async def async_added_to_hass(self):
-        self.async_on_remove(async_track_state_change_event(self.hass, self._source_ids, self._refresh))
-        self._refresh()
+        self.async_on_remove(async_track_state_change_event(self.hass,self.ids,self.refresh))
+        self.refresh()
 
-async def async_setup_entry(hass, entry, async_add_entities):
-    data = entry.data
-    pv1, pv2 = data[CONF_PV_1], data[CONF_PV_2]
-    batt, grid = data[CONF_BATTERY_POWER], data[CONF_GRID_POWER]
-    # Battery: negative = discharge; meter: negative = grid import.
-    # Grid-side load = total inverter AC output - meter net power.
-    async_add_entities([
-        SmartEMSPowerSensor(hass, entry, "Solar DC input", "pv_dc", [pv1, pv2], lambda a, b: a + b),
-        SmartEMSPowerSensor(hass, entry, "Battery discharge power", "battery_discharge", [batt], lambda a: max(0, -a)),
-        SmartEMSPowerSensor(hass, entry, "Battery charge power", "battery_charge", [batt], lambda a: max(0, a)),
-        SmartEMSPowerSensor(hass, entry, "Grid import power", "grid_import", [grid], lambda a: max(0, -a)),
-        SmartEMSPowerSensor(hass, entry, "Grid export power", "grid_export", [grid], lambda a: max(0, a)),
-    ])
+class Snapshot(SensorEntity):
+    _attr_has_entity_name=True
+    def __init__(self,entry,monitor):
+        self.monitor=monitor
+        self._attr_name="EMS recommendation"
+        self._attr_unique_id=entry.entry_id+"_decision"
+        self._attr_device_info={"identifiers":{(DOMAIN,entry.entry_id)},"name":"HA SmartEMS"}
+    @property
+    def native_value(self):
+        return self.monitor.latest.get("decision","insufficient_data")
+    @property
+    def extra_state_attributes(self):
+        return {k:v for k,v in self.monitor.latest.items() if k not in ("solcast","open_meteo")}
+
+async def async_setup_entry(hass,entry,async_add_entities):
+    d=entry.data
+    pv=[d[k] for k in ("pv_1","pv_2") if d.get(k)]
+    b,g=d["battery_power"],d["grid_power"]
+    specs=[("pv_dc","Solar DC input",pv,lambda *v:sum(v)),("battery_charge","Battery charge",[b],lambda v:max(0,v)),("battery_discharge","Battery discharge",[b],lambda v:max(0,-v)),("grid_import","Grid import",[g],lambda v:max(0,-v)),("grid_export","Grid export",[g],lambda v:max(0,v))]
+    if d.get("ac_1") and (not d.get("pv_2") or d.get("ac_2")):
+        ids=[d[k] for k in ("ac_1","ac_2") if d.get(k)]+[g]
+        specs.append(("house","House AC load",ids,lambda *v:max(0,sum(v[:-1])-v[-1])))
+    async_add_entities([Power(hass,entry,*s) for s in specs]+[Snapshot(entry,hass.data[DOMAIN][entry.entry_id])])
