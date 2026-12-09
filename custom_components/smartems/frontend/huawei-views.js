@@ -28,7 +28,11 @@ export async function showHuawei(panel, view) {
   const acTotal = ["sensor.solaire_puissance_totale", "sensor.pv_production_puissance_totale"].find(id => states[id]);
   const ac = rows([[config.ac_1, "Onduleur 1 · AC"], [config.ac_2, "Onduleur 2 · AC"]]);
   const cards = [];
-  let productionStack;
+  const areas = [];
+  const addOverviewCard = (area, card) => {
+    areas.push(area);
+    cards.push(card);
+  };
   if (view === "overview") {
     const totals = rows([
       [acTotal, "Production AC"], [config.actual_today, "Aujourd’hui"],
@@ -36,31 +40,25 @@ export async function showHuawei(panel, view) {
       ["sensor.solaire_production_annuelle", "Cette année"],
       [cumulative, "Depuis installation"], ["sensor.solaire_optimiseurs_en_ligne", "Optimiseurs en ligne"],
     ]);
-    const production = [];
-    if (totals.length) production.push({ type: "grid", columns: 2, square: false,
-      cards: totals.map(entity => ({ type: "tile", ...entity })) });
-    if (acTotal || ac.length) production.push({ type: "history-graph", title: "Production AC — 24 h",
-      hours_to_show: 24, entities: acTotal ? [acTotal] : ac });
-    if (production.length) {
-      productionStack = { type: "vertical-stack", cards: production };
-      cards.push(productionStack);
-    }
+    totals.forEach((entity, index) => addOverviewCard(`tile-${index + 1}`, {type: "tile", ...entity}));
 
     const meter = rows([[config.grid_power, "Puissance réseau (signée)"],
       [related(config.grid_power, "consommation"), "Import cumulé"],
       [related(config.grid_power, "exporte"), "Export cumulé"]]);
-    const status = [];
-    if (meter.length) status.push({type: "entities", title: "Compteur Huawei",
+    if (meter.length) addOverviewCard("meter", {type: "entities", title: "Compteur Huawei",
       show_header_toggle: false, entities: meter});
-    if (config.battery_soc || config.battery_power) status.push({
+    if (config.battery_soc || config.battery_power) addOverviewCard("battery", {
       type: "custom:smartems-battery-summary",
       level: config.battery_soc, batteryPower: config.battery_power,
       capacity: panel.data?.battery_capacity,
     });
+    if (acTotal || ac.length) addOverviewCard("production", {
+      type: "history-graph", title: "Production AC — 24 h",
+      hours_to_show: 24, entities: acTotal ? [acTotal] : ac,
+    });
     if (config.pv_1 || config.grid_power || config.battery_power) {
-      status.push({type: "custom:smartems-energy-flow", sources: config});
+      addOverviewCard("flow", {type: "custom:smartems-energy-flow", sources: config});
     }
-    if (status.length) cards.push({type: "vertical-stack", cards: status});
   }
   if (view === "inverters") {
     for (const n of [1, 2]) {
@@ -87,11 +85,8 @@ export async function showHuawei(panel, view) {
     if (view === "overview") {
       const consumption = panel.consumptionCard ??= document.createElement("smartems-consumption-card");
       consumption.history = panel.data;
-      const column = document.createElement("div");
-      column.className = "overview-production";
-      if (productionStack) column.append(elements.shift());
-      column.append(consumption);
-      elements.unshift(column);
+      elements.forEach((card, index) => { card.style.gridArea = areas[index]; });
+      elements.push(consumption);
     }
     box.replaceChildren(...elements);
   } catch {
