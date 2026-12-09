@@ -66,6 +66,8 @@ class SmartEMSPanel extends HTMLElement {
         @media(max-width:700px){#huawei[data-view="overview"]:not([hidden]){grid-template-columns:minmax(0,1fr)}}
         small,#status{color:var(--secondary-text-color)}
         button,input,select{font:inherit;background:var(--card-background-color);color:inherit;border:1px solid var(--divider-color);border-radius:8px;padding:8px;min-height:40px;box-sizing:border-box}
+        .date-navigation{display:inline-flex;align-items:center;gap:6px}
+        .date-navigation button{min-width:40px}
         button{cursor:pointer} button:disabled{cursor:default;opacity:.5}
         #chart{height:clamp(340px,55vh,620px);width:100%}
         .table-scroll{overflow:auto;margin-top:12px}
@@ -90,7 +92,11 @@ class SmartEMSPanel extends HTMLElement {
         <div class="tiles" id="tiles"></div>
         <section>
           <div class="controls">
-            <label>Date <input id="date" type="date"></label>
+            <div class="date-navigation" role="group" aria-label="Navigation par date">
+              <button type="button" id="previous-date" aria-label="Jour précédent" title="Jour précédent">‹</button>
+              <input id="date" type="date" aria-label="Date des prévisions">
+              <button type="button" id="next-date" aria-label="Jour suivant" title="Jour suivant">›</button>
+            </div>
             <button id="today">Aujourd’hui</button><button id="tomorrow">Demain</button>
             <label>Capture <select id="reference"><option value="latest">Dernière</option><option value="morning">Matin</option><option value="previous">Veille</option></select></label>
             <label>Vue <select id="view"><option value="forecast">Prévisions et réel</option><option value="power">Puissances</option></select></label>
@@ -126,6 +132,8 @@ class SmartEMSPanel extends HTMLElement {
         </div>
       </main>`;
     this.$("menu").onclick = () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
+    this.$("previous-date").onclick = () => this.shiftDate(-1);
+    this.$("next-date").onclick = () => this.shiftDate(1);
     this.$("today").onclick = () => this.choose(0);
     this.$("tomorrow").onclick = () => this.choose(1);
     for (const id of ["date", "reference"]) this.$(id).onchange = () => this.load();
@@ -185,7 +193,17 @@ class SmartEMSPanel extends HTMLElement {
   choose(offset) {
     const zone = this.data?.zone || this._hass.config.time_zone;
     const today = localDate(new Date(), zone);
-    const date = new Date(today + "T00:00:00Z");
+    this.setDate(today, offset);
+  }
+
+  shiftDate(offset) {
+    const selected = this.$("date").value;
+    if (selected) this.setDate(selected, offset);
+    else this.choose(offset);
+  }
+
+  setDate(base, offset) {
+    const date = new Date(base + "T00:00:00Z");
     date.setUTCDate(date.getUTCDate() + offset);
     this.$("date").value = date.toISOString().slice(0, 10);
     this.load();
