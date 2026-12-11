@@ -1,7 +1,7 @@
 """Read-only energy monitoring, forecast capture and simulation."""
 import asyncio
 import logging
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
@@ -137,6 +137,23 @@ class Monitor(DataUpdateCoordinator):
 
     def is_peak_at(self, local):
         return peak_period(local, parse_hours(self.config["peak_hours"]), self.config["weekdays_only"])
+
+    def tariff_period_end(self, local):
+        """Find the next tariff change on the local weekly schedule."""
+        hours = parse_hours(self.config["peak_hours"])
+        weekdays_only = self.config["weekdays_only"]
+        if not hours or (len(hours) == 24 and not weekdays_only):
+            return None
+        current = peak_period(local, hours, weekdays_only)
+        start = local.astimezone(UTC)
+        probe = local.replace(minute=0, second=0, microsecond=0).astimezone(UTC)
+        for offset in range(1, 24 * 8 + 1):
+            candidate = (probe + timedelta(hours=offset)).astimezone(local.tzinfo)
+            if candidate.astimezone(UTC) <= start:
+                continue
+            if peak_period(candidate, hours, weekdays_only) != current:
+                return candidate
+        return None
 
     async def sample(self):
         now = dt_util.utcnow()

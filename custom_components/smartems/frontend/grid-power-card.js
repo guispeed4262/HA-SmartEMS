@@ -30,7 +30,7 @@ class SmartEMSGridPower extends HTMLElement {
         <header>
           <ha-icon icon="mdi:transmission-tower"></ha-icon><h2>Puissance réseau</h2>
           <div class="readings">
-            <span class="reading"><strong id="watts"></strong><small class="source">(EnergieMeter)</small></span>
+            <span class="reading"><strong id="watts"></strong><small class="source">(Meter)</small></span>
             <span class="reading" id="p1-row" hidden><strong id="p1-watts"></strong><small class="source">(P1)</small></span>
           </div>
         </header>
@@ -41,13 +41,20 @@ class SmartEMSGridPower extends HTMLElement {
   setConfig(config) {
     this.entity = config.entity;
     this.p1Entity = config.p1Entity;
-    this.tariffPeriod = config.tariffPeriod;
+    this.tariff = config.tariff;
     this.shadowRoot.getElementById("p1-row").hidden = !this.p1Entity;
   }
 
-  set tariffPeriod(period) {
+  set tariff(data) {
+    const period = data?.tariff_period;
+    const end = data?.tariff_period_end;
     const label = this.shadowRoot.getElementById("period");
     label.textContent = period === "peak" ? "Heures pleines" : period === "offpeak" ? "Heures creuses" : "";
+    if (label.textContent && end) {
+      const [year, month, day] = end.slice(0, 10).split("-");
+      const date = end.slice(0, 10) === data.today ? "" : ` le ${day}/${month}/${year}`;
+      label.textContent += ` · jusqu’à ${end.slice(11, 16)}${date}`;
+    }
     label.hidden = !label.textContent;
     label.dataset.period = label.hidden ? "" : period;
   }

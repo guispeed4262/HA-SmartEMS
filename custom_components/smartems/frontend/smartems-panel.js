@@ -1,7 +1,7 @@
 import { displayDate } from "./date-display.js?v=7.1.13";
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.16";
+import { showHuawei } from "./huawei-views.js?v=7.1.17";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -271,7 +271,7 @@ class SmartEMSPanel extends HTMLElement {
       const firstLoad = !this.data;
       this.data = result;
       const gridPower = this.$("huawei").querySelector("smartems-grid-power");
-      if (gridPower) gridPower.tariffPeriod = result.tariff_period;
+      if (gridPower) gridPower.tariff = result;
       this.$("view-navigation").hidden = false;
       this.$("panel-access").hidden = true;
       if (this.consumptionCard) this.consumptionCard.history = result;
