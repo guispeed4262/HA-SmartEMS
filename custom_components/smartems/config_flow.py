@@ -7,7 +7,7 @@ from .const import DOMAIN
 
 
 SOURCES = (
-    "pv_1", "pv_2", "ac_1", "ac_2", "battery_power", "grid_power", "battery_soc",
+    "pv_1", "pv_2", "ac_1", "ac_2", "battery_power", "grid_power", "p1_power", "battery_soc",
     "solcast", "solcast_tomorrow", "open_meteo", "open_meteo_tomorrow",
     "forecast_remaining", "meteo_remaining", "actual_today", "actual_hourly",
 )

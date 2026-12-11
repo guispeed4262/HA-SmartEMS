@@ -29,7 +29,8 @@
           "weekdays_only": "Heures pleines du lundi au vendredi uniquement",
           "legacy_import": "Importer l’historique V6.1 disponible",
           "solcast_cache": "Lire le détail horaire depuis le cache Solcast",
-          "max_discharge_kw": "Puissance maximale de décharge simulée (kW)"
+          "max_discharge_kw": "Puissance maximale de décharge simulée (kW)",
+          "p1_power": "Puissance du compteur P1 (facultatif)"
         }
       }
     },
@@ -72,7 +73,8 @@
           "legacy_import": "Importer l’historique V6.1 disponible",
           "solcast_cache": "Lire le détail horaire depuis le cache Solcast",
           "viewer_user_id": "Compte SmartEMS en lecture seule",
-          "max_discharge_kw": "Puissance maximale de décharge simulée (kW)"
+          "max_discharge_kw": "Puissance maximale de décharge simulée (kW)",
+          "p1_power": "Puissance du compteur P1 (facultatif)"
         }
       }
     },

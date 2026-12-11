@@ -1,5 +1,5 @@
 import "./daily-production-card.js?v=7.1.12";
-import "./grid-power-card.js?v=7.1.11";
+import "./grid-power-card.js?v=7.1.15";
 import "./consumption-card.js?v=7.1.13";
 import "./battery-summary.js?v=7.1.8";
 
@@ -36,8 +36,8 @@ export async function showHuawei(panel, view) {
     cards.push(card);
   };
   if (view === "overview") {
-    if (config.grid_power) addOverviewCard("grid-power", {type: "custom:smartems-grid-power",
-      entity: config.grid_power});
+    if (config.grid_power || config.p1_power) addOverviewCard("grid-power", {type: "custom:smartems-grid-power",
+      entity: config.grid_power, p1Entity: config.p1_power});
     if (config.actual_today) addOverviewCard("today", {type: "custom:smartems-daily-production",
       entity: config.actual_today});
     if (config.battery_soc || config.battery_power) addOverviewCard("battery", {
