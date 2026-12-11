@@ -1,6 +1,6 @@
 import "./daily-production-card.js?v=7.1.12";
 import "./grid-power-card.js?v=7.1.11";
-import "./consumption-card.js?v=7.1.5";
+import "./consumption-card.js?v=7.1.13";
 import "./battery-summary.js?v=7.1.8";
 
 const inverterFields = {

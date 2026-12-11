@@ -1,6 +1,7 @@
+import { displayDate } from "./date-display.js?v=7.1.13";
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.12";
+import { showHuawei } from "./huawei-views.js?v=7.1.13";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],
@@ -135,7 +136,7 @@ class SmartEMSPanel extends HTMLElement {
           <div class="controls">
             <div class="date-navigation" role="group" aria-label="Navigation par date">
               <button type="button" id="previous-date" aria-label="Jour précédent" title="Jour précédent">‹</button>
-              <input id="date" type="date" aria-label="Date des prévisions">
+              <smartems-date-display><input id="date" type="date" aria-label="Date des prévisions"></smartems-date-display>
               <button type="button" id="next-date" aria-label="Jour suivant" title="Jour suivant">›</button>
             </div>
             <button id="today">Aujourd’hui</button><button id="tomorrow">Demain</button>
@@ -246,7 +247,9 @@ class SmartEMSPanel extends HTMLElement {
   setDate(base, offset) {
     const date = new Date(base + "T00:00:00Z");
     date.setUTCDate(date.getUTCDate() + offset);
-    this.$("date").value = date.toISOString().slice(0, 10);
+    const field = this.$("date");
+    field.value = date.toISOString().slice(0, 10);
+    field.parentElement.sync();
     this.load();
   }
 
@@ -310,8 +313,8 @@ class SmartEMSPanel extends HTMLElement {
       const label = provider === "solcast" ? "Solcast" : "Open-Meteo";
       const captured = new Date(forecast.captured);
       const when = forecast.captured.length > 10 && Number.isFinite(captured.getTime())
-        ? new Intl.DateTimeFormat("fr-BE", { timeZone: zone, dateStyle: "short", timeStyle: "short" }).format(captured)
-        : forecast.captured;
+        ? new Intl.DateTimeFormat("fr-BE", { timeZone: zone, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(captured)
+        : displayDate(forecast.captured);
       return label + " · " + when + (forecast.fresh === false ? " · fraîcheur non confirmée" : "");
     });
     const status = captures.join(" | ");
@@ -407,7 +410,7 @@ class SmartEMSPanel extends HTMLElement {
     }
     const table = this.$("accuracy");
     table.replaceChildren();
-    this.$("accuracy-period").textContent = `${days} jours précédant le ${this.loadedDate}. `;
+    this.$("accuracy-period").textContent = `${days} jours précédant le ${displayDate(this.loadedDate)}. `;
     for (const [key, label] of [["morning", "Matin"], ["previous", "Veille"]]) {
       const stats = this.data.accuracy?.[key]?.[days];
       const [solcast, meteo] = stats?.models ?? [];

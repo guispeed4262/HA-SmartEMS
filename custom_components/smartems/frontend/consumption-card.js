@@ -1,3 +1,5 @@
+import "./date-display.js?v=7.1.13";
+
 const decimal = new Intl.NumberFormat("fr-BE", { maximumFractionDigits: 2 });
 const integer = new Intl.NumberFormat("fr-BE", { maximumFractionDigits: 0 });
 
@@ -69,12 +71,12 @@ export class ConsumptionCard extends HTMLElement {
             </div>
             <div class="date-control" id="calendar">
               <button id="previous" aria-label="Période précédente">‹</button>
-              <input id="date" type="date" aria-label="Date de consommation">
+              <smartems-date-display><input id="date" type="date" aria-label="Date de consommation"></smartems-date-display>
               <button id="next" aria-label="Période suivante">›</button>
             </div>
             <div class="range-control" id="range" hidden>
-              <label>Du <input id="from" type="date"></label>
-              <label>au <input id="to" type="date"></label>
+              <label>Du <smartems-date-display><input id="from" type="date"></smartems-date-display></label>
+              <label>au <smartems-date-display><input id="to" type="date"></smartems-date-display></label>
             </div>
           </div>
         </header>
@@ -125,6 +127,7 @@ export class ConsumptionCard extends HTMLElement {
       field.max = latest;
       field.min = this.period === "year" ? "1000" : "";
       field.value = this.selected.slice(0, length);
+      field.parentElement.sync();
       field.onchange = () => {
         const value = field.value;
         const patterns = { day: /^\d{4}-\d{2}-\d{2}$/, month: /^\d{4}-(0[1-9]|1[0-2])$/, year: /^[1-9]\d{3}$/ };
@@ -142,6 +145,7 @@ export class ConsumptionCard extends HTMLElement {
         const field = $(id);
         field.max = this.today;
         field.value = this[id];
+        field.parentElement.sync();
         field.onchange = () => {
           if (field.value && field.checkValidity()) this[id] = field.value;
           this.render();
