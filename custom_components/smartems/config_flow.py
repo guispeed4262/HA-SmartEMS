@@ -13,7 +13,7 @@ SOURCES = (
 )
 DEFAULTS = {
     "capacity": 7.0, "peak": 0.0, "offpeak": 0.0, "injection": 0.0,
-    "minimum_soc": 10.0, "peak_hours": "7-11,17-22", "weekdays_only": True,
+    "minimum_soc": 10.0, "max_discharge_kw": 3.5, "peak_hours": "7-11,17-22", "weekdays_only": True,
     "legacy_import": False, "solcast_cache": False,
 }
 

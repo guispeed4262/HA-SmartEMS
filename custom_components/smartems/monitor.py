@@ -156,9 +156,20 @@ class Monitor(DataUpdateCoordinator):
         sol_remaining = self.number("forecast_remaining", ENERGY)
         meteo_remaining = self.number("meteo_remaining", ENERGY)
         remaining = sol_remaining if sol_remaining is not None else meteo_remaining
-        healthy = battery is not None and grid is not None and pv1 is not None
-        if config.get("pv_2"):
-            healthy = healthy and pv2 is not None
+        missing = []
+        for key, label, value in (
+            ("battery_power", "Puissance batterie", battery),
+            ("grid_power", "Puissance réseau", grid),
+            ("pv_1", "PV DC de l’onduleur 1", pv1),
+            ("pv_2", "PV DC de l’onduleur 2", pv2),
+            ("battery_soc", "Niveau de batterie", soc if soc is not None and 0 <= soc <= 100 else None),
+        ):
+            if value is None and (key != "pv_2" or config.get(key)):
+                entity = config.get(key)
+                missing.append(f"{label} ({entity})" if entity else f"{label} (capteur non configuré)")
+        if remaining is None or remaining < 0:
+            entities = ", ".join(config[key] for key in ("forecast_remaining", "meteo_remaining") if config.get(key))
+            missing.append(f"Prévision solaire restante ({entities or 'capteurs non configurés'})")
         pv_values = [pv1] + ([pv2] if config.get("pv_2") else [])
         data = {
             "time": now.isoformat(), "soc": soc, "pv1_dc": pv1, "pv2_dc": pv2,
@@ -168,7 +179,9 @@ class Monitor(DataUpdateCoordinator):
             "solcast_end_of_day": actual + sol_remaining if None not in (actual, sol_remaining) else None,
             "open_meteo_end_of_day": actual + meteo_remaining if None not in (actual, meteo_remaining) else None,
             "mode": "simulation",
-            "decision": simulate(soc, remaining, config["capacity"], config["minimum_soc"], is_peak, healthy),
+            "decision": simulate(soc, remaining, config["capacity"], config["minimum_soc"], is_peak, not missing),
+            "missing_inputs": missing,
+            "capacity_kwh": config["capacity"], "max_discharge_kw": config["max_discharge_kw"],
             **rates(imported / 1000 if imported is not None else None,
                     exported / 1000 if exported is not None else None, price, config["injection"]),
         }

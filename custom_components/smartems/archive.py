@@ -6,6 +6,7 @@ from homeassistant.util import dt as dt_util
 
 from .consumption import daily_consumption
 from .engine import finance
+from .replay import replay
 
 
 def decision_history(samples):
@@ -13,9 +14,11 @@ def decision_history(samples):
     changes = []
     for sample in samples:
         decision = sample["decision"]
-        if decision != previous:
-            changes.append({"time": sample["time"], "decision": decision})
-            previous = decision
+        missing = sample.get("missing_inputs", [])
+        state = (decision, missing)
+        if state != previous:
+            changes.append({"time": sample["time"], "decision": decision, "missing_inputs": missing})
+            previous = state
     return changes
 
 
@@ -50,6 +53,7 @@ class Archive:
             if "finance" in data:
                 continue
             data["finance"] = finance(samples)
+            data["replay"] = replay(samples)
             data["decisions"] = decision_history(samples)
             data["samples"] = list({sample["time"][:13]: sample for sample in samples}.values())
 
@@ -76,6 +80,7 @@ class Archive:
         return {
             "forecasts": forecasts, "actual": day.get("actual", {}),
             "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
+            "replay": day["replay"] if "replay" in day else replay(day.get("samples", [])),
             "finance": day["finance"] if "finance" in day else finance(day.get("samples", [])),
             "decisions": day["decisions"] if "decisions" in day else decision_history(day.get("samples", [])),
             "accuracy": {reference: self.accuracy(target, reference) for reference in ("morning", "previous")},

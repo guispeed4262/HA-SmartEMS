@@ -170,6 +170,12 @@ class SmartEMSPanel extends HTMLElement {
             <small>MAE = erreur absolue moyenne en kWh. Un biais positif indique une surestimation. Seuls les jours terminés avec deux références fraîches sont comparés.</small>
           </details>
         </section>
+        <section id="replay-section">
+          <h3>Gain simulé de la réserve batterie</h3>
+          <div class="tiles" id="replay"></div>
+          <small id="replay-coverage"></small>
+          <small>Comparaison avec Huawei. Seule la décharge reportée des heures creuses aux heures pleines est comptée. La charge réseau et l’injection restent hors de ce calcul.</small>
+        </section>
         <section><details><summary>Journal des décisions simulées</summary><ul id="audit"></ul></details></section>
         </div>
       </main>`;
@@ -288,6 +294,8 @@ class SmartEMSPanel extends HTMLElement {
       this.$("hourly").replaceChildren();
       this.$("accuracy-period").textContent = "";
       this.$("audit").replaceChildren();
+      this.$("replay").replaceChildren();
+      this.$("replay-coverage").textContent = "";
       this.$("status").textContent = error.message || "Historique indisponible.";
       if (error.code === "unauthorized") {
         this.huaweiRequest = (this.huaweiRequest || 0) + 1;
@@ -331,7 +339,7 @@ class SmartEMSPanel extends HTMLElement {
     }[live.decision];
     const tiles = [
       ["Batterie", format(live.soc) + " %"], ["Tarif actuel", format(live.tariff, 5) + " €/kWh"],
-      ["Décision simulée", shortDecision || "—", decisions[live.decision]],
+      ["Décision simulée", shortDecision || "—", live.missing_inputs?.join(" · ") || decisions[live.decision]],
       ["Solcast", format(forecasts.solcast?.total) + " kWh"],
       ["Open-Meteo", format(forecasts.open_meteo?.total) + " kWh"],
       ["Production réelle", format(actual_total) + " kWh"],
@@ -354,11 +362,27 @@ class SmartEMSPanel extends HTMLElement {
     this.$("hourly-section").hidden = power;
     if (!power) this.renderHourly(hour);
     this.renderAccuracy();
+    this.renderReplay();
     this.$("audit").replaceChildren(...(this.data.decisions?.length ? this.data.decisions : [null]).map(row => {
       const item = document.createElement("li");
-      item.textContent = row
-        ? hour.format(new Date(row.time)) + " · " + (decisions[row.decision] || "—")
-        : "Aucune décision archivée pour cette date.";
+      if (!row) {
+        item.textContent = "Aucune décision archivée pour cette date.";
+        return item;
+      }
+      const label = hour.format(new Date(row.time)) + " · " + (decisions[row.decision] || "—");
+      if (row.decision === "insufficient_data") {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        const description = document.createElement("small");
+        const info = row.missing_inputs?.join(" · ") || "Cause non enregistrée pour cet ancien relevé.";
+        summary.textContent = label;
+        summary.title = info;
+        description.textContent = info;
+        details.append(summary, description);
+        item.append(details);
+      } else {
+        item.textContent = label;
+      }
       return item;
     }));
     if (!this.chart) this.chart = globalThis.echarts.init(this.$("chart"));
@@ -381,6 +405,27 @@ class SmartEMSPanel extends HTMLElement {
         data: this.times.map(t => source[key][t] ?? null), showSymbol: false,
       })),
     }, true);
+  }
+
+  renderReplay() {
+    const replay = this.data.replay;
+    const available = replay?.minutes > 0;
+    this.$("replay").replaceChildren(...[
+      ["Déplacé de HP vers HC", "shifted_kwh", "kWh"],
+      ["Prélèvement net évité", "net_grid_saved_kwh", "kWh"],
+      ["Gain estimé", "savings_eur", "€"],
+    ].map(([label, key, unit]) => {
+      const card = document.createElement("article");
+      const title = document.createElement("small");
+      const value = document.createElement("strong");
+      title.textContent = label;
+      value.textContent = available ? format(replay[key], 3) + " " + unit : "—";
+      card.append(title, value);
+      return card;
+    }));
+    this.$("replay-coverage").textContent = available
+      ? `${format(replay.minutes / 60)} h de mesures exploitables. Seuls les reports réalisés avant la fin de la journée sont valorisés.`
+      : "Données insuffisantes pour cette journée. Le calcul utilise les nouveaux relevés SmartEMS.";
   }
 
   appendRow(table, values) {
