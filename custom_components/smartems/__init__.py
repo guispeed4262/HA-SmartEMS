@@ -45,8 +45,10 @@ def history(hass, connection, msg):
         connection.send_error(msg["id"], "invalid_date", "Use YYYY-MM-DD")
         return
     result = monitor.archive.query(target, msg["reference"])
+    now = dt_util.now()
     connection.send_result(msg["id"], {
-        **result, "today": dt_util.now().date().isoformat(),
+        **result, "today": now.date().isoformat(),
+        "tariff_period": "peak" if monitor.is_peak_at(now) else "offpeak",
         "zone": str(dt_util.DEFAULT_TIME_ZONE), "live": monitor.latest,
         "consumption": consumption_history(monitor.archive.days, dt_util.now().date()),
         "battery_capacity": monitor.config.get("capacity"),
@@ -73,7 +75,7 @@ async def async_setup_entry(hass, entry):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
             sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
-            module_url=f"{STATIC}/smartems-panel.js?v=7.1.15",
+            module_url=f"{STATIC}/smartems-panel.js?v=7.1.16",
             require_admin=not bool(entry.data.get("viewer_user_id")),
         )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

@@ -15,24 +15,41 @@ class SmartEMSGridPower extends HTMLElement {
         header{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
         h2{font-size:1.05rem;font-weight:600;margin:0}
         strong{margin-inline-start:auto;font-size:1.35rem;font-variant-numeric:tabular-nums}
-        #direction{margin-top:8px}
-        .reading{margin-inline-start:auto;display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+        .status{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:8px}
+        #period{margin-inline-start:auto;text-align:end;font-size:.875rem;font-weight:600}
+        #period[data-period="peak"]{color:var(--error-color,#b3261e)}
+        #period[data-period="offpeak"]{color:var(--success-color,#167748)}
+        .readings{margin-inline-start:auto;display:flex;align-items:baseline;justify-content:flex-end;gap:6px 14px;flex-wrap:wrap}
+        .reading{display:inline-flex;align-items:baseline;gap:6px;white-space:nowrap}
         .source{color:var(--secondary-text-color);font-size:.75rem}
-        #p1-row:not([hidden]){display:flex;margin-top:8px}
+        .reading[hidden]{display:none}
         [data-direction="import"]{color:var(--error-color,#b3261e)}
         [data-direction="export"]{color:var(--success-color,#167748)}
       </style>
       <ha-card>
-        <header><ha-icon icon="mdi:transmission-tower"></ha-icon><h2>Puissance réseau</h2><span class="reading"><strong id="watts"></strong><small class="source">(EnergieMeter)</small></span></header>
-        <div id="direction"></div>
-        <div id="p1-row" hidden><span class="reading"><strong id="p1-watts"></strong><small class="source">(P1)</small></span></div>
+        <header>
+          <ha-icon icon="mdi:transmission-tower"></ha-icon><h2>Puissance réseau</h2>
+          <div class="readings">
+            <span class="reading"><strong id="watts"></strong><small class="source">(EnergieMeter)</small></span>
+            <span class="reading" id="p1-row" hidden><strong id="p1-watts"></strong><small class="source">(P1)</small></span>
+          </div>
+        </header>
+        <div class="status"><span id="direction"></span><span id="period" hidden></span></div>
       </ha-card>`;
   }
 
   setConfig(config) {
     this.entity = config.entity;
     this.p1Entity = config.p1Entity;
+    this.tariffPeriod = config.tariffPeriod;
     this.shadowRoot.getElementById("p1-row").hidden = !this.p1Entity;
+  }
+
+  set tariffPeriod(period) {
+    const label = this.shadowRoot.getElementById("period");
+    label.textContent = period === "peak" ? "Heures pleines" : period === "offpeak" ? "Heures creuses" : "";
+    label.hidden = !label.textContent;
+    label.dataset.period = label.hidden ? "" : period;
   }
 
   set hass(hass) {

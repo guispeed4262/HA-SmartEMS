@@ -135,6 +135,9 @@ class Monitor(DataUpdateCoordinator):
             if not self.closed:
                 await self.sample()
 
+    def is_peak_at(self, local):
+        return peak_period(local, parse_hours(self.config["peak_hours"]), self.config["weekdays_only"])
+
     async def sample(self):
         now = dt_util.utcnow()
         local = dt_util.as_local(now)
@@ -142,7 +145,7 @@ class Monitor(DataUpdateCoordinator):
         target = local.date().isoformat()
         tomorrow = (local.date() + timedelta(days=1)).isoformat()
         config = self.config
-        is_peak = peak_period(local, parse_hours(config["peak_hours"]), config["weekdays_only"])
+        is_peak = self.is_peak_at(local)
         price = config["peak" if is_peak else "offpeak"]
         soc = self.number("battery_soc", {"%": 1})
         battery, grid, pv1, pv2, ac1, ac2 = (
