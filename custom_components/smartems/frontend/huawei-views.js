@@ -1,5 +1,5 @@
 import "./daily-production-card.js?v=7.1.12";
-import "./grid-power-card.js?v=7.1.17";
+import "./grid-power-card.js?v=7.1.18";
 import "./consumption-card.js?v=7.1.13";
 import "./battery-summary.js?v=7.1.8";
 

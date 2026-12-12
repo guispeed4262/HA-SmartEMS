@@ -77,7 +77,7 @@ async def async_setup_entry(hass, entry):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
             sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
-            module_url=f"{STATIC}/smartems-panel.js?v=7.1.17",
+            module_url=f"{STATIC}/smartems-panel.js?v=7.1.18",
             require_admin=not bool(entry.data.get("viewer_user_id")),
         )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

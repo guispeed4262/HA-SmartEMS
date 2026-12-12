@@ -1,7 +1,7 @@
 import { displayDate } from "./date-display.js?v=7.1.13";
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
-import { showHuawei } from "./huawei-views.js?v=7.1.17";
+import { showHuawei } from "./huawei-views.js?v=7.1.18";
 
 const seriesInfo = {
   p10: ["Solcast P10", "#a580d9"], p50: ["Solcast P50", "#2c7adb"],

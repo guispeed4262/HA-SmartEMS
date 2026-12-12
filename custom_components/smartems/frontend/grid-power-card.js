@@ -5,6 +5,10 @@ const wattsFormat = new Intl.NumberFormat("fr-BE", {
   signDisplay: "exceptZero",
 });
 
+function directionOf(watts) {
+  return watts > 0 ? "export" : watts < 0 ? "import" : "neutral";
+}
+
 class SmartEMSGridPower extends HTMLElement {
   constructor() {
     super();
@@ -63,9 +67,12 @@ class SmartEMSGridPower extends HTMLElement {
     const watts = reading(hass.states, this.entity, { W: 1, kW: 1000 });
     if (this.p1Entity) {
       const p1 = reading(hass.states, this.p1Entity, { W: 1, kW: 1000 });
-      this.shadowRoot.getElementById("p1-watts").textContent = p1 === null ? "—" : wattsFormat.format(p1) + " W";
+      const displayed = p1 === null ? null : -p1;
+      const p1Value = this.shadowRoot.getElementById("p1-watts");
+      p1Value.dataset.direction = directionOf(displayed);
+      p1Value.textContent = displayed === null ? "—" : wattsFormat.format(displayed) + " W";
     }
-    const gridFlow = watts > 0 ? "export" : watts < 0 ? "import" : "neutral";
+    const gridFlow = directionOf(watts);
     const value = this.shadowRoot.getElementById("watts");
     const direction = this.shadowRoot.getElementById("direction");
     value.dataset.direction = direction.dataset.direction = gridFlow;
