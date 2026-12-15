@@ -179,7 +179,10 @@ class SmartEMSPanel extends HTMLElement {
           <small id="replay-coverage"></small>
           <small>Comparaison avec Huawei. Seule la décharge reportée des heures creuses aux heures pleines est comptée. La charge réseau et l’injection restent hors de ce calcul.</small>
         </section>
-        <section><details><summary>Journal des décisions simulées</summary><ul id="audit"></ul></details></section>
+        <section><details open><summary>Chronologie des décisions SmartEMS</summary>
+          <div class="controls"><label>Module <select id="audit-module"><option value="all">Tous les EMS</option><option value="battery">Battery EMS</option><option value="solar">Solar EMS</option><option value="ev">EV EMS</option></select></label></div>
+          <small>Simulation : aucune commande envoyée par ce journal. Les décisions Solar et EV seront affichées lorsque leurs moteurs fourniront des événements archivés.</small>
+          <ul id="audit" style="list-style:none;padding:0"></ul></details></section>
         </div>
       </main>`;
     this.$("menu").onclick = () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
@@ -190,6 +193,7 @@ class SmartEMSPanel extends HTMLElement {
     for (const id of ["date", "reference"]) this.$(id).onchange = () => this.load();
     for (const id of ["type", "view"]) this.$(id).onchange = () => this.plot();
     this.$("export").onclick = () => this.exportCsv();
+    this.$("audit-module").onchange = () => this.renderAudit();
     for (const button of this.shadowRoot.querySelectorAll("[data-period]")) {
       button.onclick = () => {
         this.reliabilityPeriod = Number(button.dataset.period);
@@ -476,28 +480,7 @@ class SmartEMSPanel extends HTMLElement {
     if (!power) this.renderHourly(hour);
     this.renderAccuracy();
     this.renderReplay();
-    this.$("audit").replaceChildren(...(this.data.decisions?.length ? this.data.decisions : [null]).map(row => {
-      const item = document.createElement("li");
-      if (!row) {
-        item.textContent = "Aucune décision archivée pour cette date.";
-        return item;
-      }
-      const label = hour.format(new Date(row.time)) + " · " + (decisions[row.decision] || "—");
-      if (row.decision === "insufficient_data") {
-        const details = document.createElement("details");
-        const summary = document.createElement("summary");
-        const description = document.createElement("small");
-        const info = row.missing_inputs?.join(" · ") || "Cause non enregistrée pour cet ancien relevé.";
-        summary.textContent = label;
-        summary.title = info;
-        description.textContent = info;
-        details.append(summary, description);
-        item.append(details);
-      } else {
-        item.textContent = label;
-      }
-      return item;
-    }));
+    this.renderAudit();
     if (!this.chart) this.chart = globalThis.echarts.init(this.$("chart"));
     const sameView = this.seriesDate === this.loadedDate && this.seriesView === power;
     const old = sameView ? this.chart.getOption() : {};
@@ -539,6 +522,44 @@ class SmartEMSPanel extends HTMLElement {
     this.$("replay-coverage").textContent = available
       ? `${format(replay.minutes / 60)} h de mesures exploitables. Seuls les reports réalisés avant la fin de la journée sont valorisés.`
       : "Données insuffisantes pour cette journée. Le calcul utilise les nouveaux relevés SmartEMS.";
+  }
+
+  renderAudit() {
+    const list = this.$("audit");
+    if (!list || !this.data) return;
+    const filter = this.$("audit-module").value;
+    const hour = new Intl.DateTimeFormat("fr-BE", {timeZone: this.data.zone || this._hass.config.time_zone, hour:"2-digit", minute:"2-digit", second:"2-digit", timeZoneName:"shortOffset"});
+    const modules = {battery:"Battery EMS", solar:"Solar EMS", ev:"EV EMS"};
+    const colors = {battery:"#16a34a", solar:"#d97706", ev:"#2563eb"};
+    const previous = new Map();
+    const items = [];
+    const rows = [...(this.data.decisions || [])].sort((a,b) => new Date(a.time)-new Date(b.time));
+    for (const row of rows) {
+      const module = row.module || "battery";
+      if (filter !== "all" && filter !== module) continue;
+      const timestamp = new Date(row.time);
+      if (!Number.isFinite(timestamp.getTime())) continue;
+      const signature = JSON.stringify([row.decision,row.action,row.target,row.reason,row.status,row.missing_inputs]);
+      if (previous.get(module) === signature) continue;
+      previous.set(module,signature);
+      const item = document.createElement("li");
+      item.style.cssText = "padding:12px;margin:8px 0;border:1px solid var(--divider-color);border-inline-start:4px solid "+(colors[module] || "var(--primary-color)")+";border-radius:8px";
+      const heading = document.createElement("strong");
+      heading.textContent = hour.format(timestamp)+" · "+(modules[module] || module)+" · "+(row.action || decisions[row.decision] || row.decision || "—");
+      const details = document.createElement("div");
+      details.textContent = row.reason || row.missing_inputs?.join(" · ") || "Justification détaillée non archivée.";
+      const metadata = document.createElement("small");
+      const fields = [["Valeur actuelle",row.current],["Cible",row.target],["SOC",row.soc],["PV (W)",row.pv_power],["EV (W)",row.ev_power],["Tarif",row.tariff]];
+      metadata.textContent = ["Simulation", "Commande envoyée : non", ...fields.filter(([,v])=>v!==undefined && v!==null).map(([k,v])=>k+" : "+v)].join(" · ");
+      item.append(heading,details,metadata);
+      items.push(item);
+    }
+    if (!items.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "Aucune décision archivée pour ce module et cette date.";
+      items.push(empty);
+    }
+    list.replaceChildren(...items);
   }
 
   appendRow(table, values) {
