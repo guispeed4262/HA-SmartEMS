@@ -88,7 +88,12 @@ class Archive:
         day = self.days.get(target, {})
         forecasts = {key.split("/")[0]: value for key, value in day.get("forecasts", {}).items()
                      if key.endswith("/" + kind)}
+        periods = {}
+        for name, prefix in (("month", target[:7]), ("year", target[:4])):
+            entries = [d.get("ev_finance") or ev_finance(d.get("samples", [])) for key, d in self.days.items() if key.startswith(prefix) and key <= target]
+            periods[name] = {k: sum(e.get(k, 0) for e in entries) for k in ("energy", "solar", "battery", "peak", "offpeak", "unattributed_kwh", "reimbursement", "estimated_cost", "priced_kwh")}
         return {
+            "ev_periods": periods,
             "ev_finance": day.get("ev_finance") or ev_finance(day.get("samples", [])),
             "forecasts": forecasts, "actual": day.get("actual", {}),
             "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
