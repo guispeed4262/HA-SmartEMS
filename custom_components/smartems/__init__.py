@@ -55,6 +55,7 @@ def history(hass, connection, msg):
         "consumption": consumption_history(monitor.archive.days, dt_util.now().date()),
         "battery_capacity": monitor.config.get("capacity"),
         "sources": {key: monitor.config[key] for key in (
+            "ev_power", "ev_energy", "ev_connected", "ev_session",
             "pv_1", "pv_2", "ac_1", "ac_2", "grid_power", "p1_power", "actual_today", "battery_power", "battery_soc",
         ) if monitor.config.get(key)},
     })
@@ -77,7 +78,7 @@ async def async_setup_entry(hass, entry):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
             sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
-            module_url=f"{STATIC}/smartems-panel.js?v=7.1.18",
+            module_url=f"{STATIC}/smartems-panel.js?v=7.2.0",
             require_admin=not bool(entry.data.get("viewer_user_id")),
         )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

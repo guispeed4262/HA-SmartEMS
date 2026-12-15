@@ -1,15 +1,16 @@
 """Read-only energy monitoring, forecast capture and simulation."""
+from homeassistant.core import callback
 import asyncio
 import logging
 from datetime import UTC, timedelta
 
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_track_time_interval, async_track_state_change_event, async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .archive import Archive
 from .ems_simulation import recommendations
-from .config_flow import DEFAULTS, parse_hours
+from .config_flow import SOURCES, DEFAULTS, parse_hours
 from .engine import ENERGY, POWER, finite, peak_period, quantity, rates, simulate
 from .forecast import hourly, normalize, structured, timestamp
 
@@ -26,6 +27,7 @@ class Monitor(DataUpdateCoordinator):
         self.archive = Archive(hass, entry.entry_id)
         self.cancel = None
         self.closed = False
+        self.unsubscribe = self.pending = None
         self.lock = asyncio.Lock()
 
     @property
@@ -131,6 +133,21 @@ class Monitor(DataUpdateCoordinator):
         await self.tick()
         self.cancel = async_track_time_interval(self.hass, self.tick, timedelta(seconds=60))
 
+        sources = {self.config[k] for k in (*SOURCES, "ev_connected") if self.config.get(k)}
+        if sources:
+            self.unsubscribe = async_track_state_change_event(self.hass, list(sources), self.changed)
+
+    @callback
+    def changed(self, event):
+        if not self.closed and self.pending is None:
+            self.pending = async_call_later(self.hass, 2, self.refresh_decisions)
+
+    async def refresh_decisions(self, scheduled):
+        self.pending = None
+        async with self.lock:
+            if not self.closed:
+                await self.sample(live_only=True)
+
     async def tick(self, scheduled=None):
         async with self.lock:
             if not self.closed:
@@ -156,7 +173,7 @@ class Monitor(DataUpdateCoordinator):
                 return candidate
         return None
 
-    async def sample(self):
+    async def sample(self, live_only=False):
         now = dt_util.utcnow()
         local = dt_util.as_local(now)
         zone = local.tzinfo
@@ -210,6 +227,20 @@ class Monitor(DataUpdateCoordinator):
             data["decision"] = "native"
         data["events"] = recommendations(self, data, remaining)
         day = self.archive.day(target)
+        changes = day.setdefault("changes", [])
+        previous = {e["module"]: e for e in self.latest.get("events", [])}
+        for e in data["events"]:
+            old = previous.get(e["module"], {})
+            if any(old.get(k) != e.get(k) for k in ("decision", "status", "action")):
+                changes.append(e)
+        if live_only:
+            self.async_set_updated_data(data)
+            return
+        if not day["samples"]:
+            yesterday = (local.date() - timedelta(days=1)).isoformat()
+            rows = self.archive.days.get(yesterday, {}).get("samples", [])
+            if rows:
+                day["ev_previous"] = rows[-1]
         day["samples"].append(data)
         if actual is not None and actual >= 0:
             day["actual_total"] = max(actual, day.get("actual_total", actual))
@@ -247,6 +278,9 @@ class Monitor(DataUpdateCoordinator):
 
     async def stop(self):
         self.closed = True
+        for cancel in (self.unsubscribe, self.pending):
+            if cancel:
+                cancel()
         if self.cancel:
             self.cancel()
             self.cancel = None

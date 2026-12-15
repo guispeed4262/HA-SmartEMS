@@ -13,6 +13,7 @@ SOURCES = (
     "ev_power", "ev_energy", "ev_session",
 )
 DEFAULTS = {
+    "strategy_delay_s": 120.0, "ev_limit_w": 3700.0,
     "ev_reimbursement": 0.0, "capacity": 7.0, "peak": 0.0, "offpeak": 0.0, "injection": 0.0,
     "minimum_soc": 10.0, "max_discharge_kw": 3.5, "peak_hours": "7-11,17-22", "weekdays_only": True,
     "legacy_import": False, "solcast_cache": False,
@@ -35,7 +36,7 @@ def schema(base, viewers=None):
     for key in SOURCES:
         marker = vol.Required if key == "pv_1" else vol.Optional
         fields[marker(key, description={"suggested_value": base[key]} if base.get(key) else None)] = sensor
-    fields[vol.Optional("ev_connected", description={"suggested_value": base["ev_connected"]} if base.get("ev_connected") else None)] = selector.EntitySelector(selector.EntitySelectorConfig(domain="binary_sensor"))
+    fields[vol.Optional("ev_connected", description={"suggested_value": base["ev_connected"]} if base.get("ev_connected") else None)] = selector.EntitySelector(selector.EntitySelectorConfig(domain=["binary_sensor", "sensor"]))
     for key, default in DEFAULTS.items():
         if isinstance(default, bool):
             validator = bool

@@ -18,7 +18,7 @@ def decision_history(samples):
         if "events" in sample:
             for event in sample["events"]:
                 module = event["module"]
-                signature = (event["decision"], event.get("reason"), event.get("status"))
+                signature = (event["decision"], event.get("action"), event.get("status"))
                 if modules.get(module) != signature:
                     changes.append(event)
                     modules[module] = signature
@@ -30,6 +30,16 @@ def decision_history(samples):
             changes.append({"time": sample["time"], "decision": decision, "missing_inputs": missing})
             previous = state
     return changes
+
+
+def ev_totals(record):
+    """Assign the interval across midnight to the closing meter reading."""
+    if "ev_finance" in record:
+        return record["ev_finance"]
+    rows = record.get("samples", [])
+    if rows and record.get("ev_previous"):
+        rows = [record["ev_previous"], *rows]
+    return ev_finance(rows)
 
 
 class Archive:
@@ -62,7 +72,7 @@ class Archive:
                 data["consumption"] = daily_consumption(samples)
             if "finance" in data:
                 continue
-            data["ev_finance"] = ev_finance(samples)
+            data["ev_finance"] = ev_totals(data)
             data["finance"] = finance(samples)
             data["replay"] = replay(samples)
             data["decisions"] = decision_history(samples)
@@ -89,17 +99,34 @@ class Archive:
         forecasts = {key.split("/")[0]: value for key, value in day.get("forecasts", {}).items()
                      if key.endswith("/" + kind)}
         periods = {}
+        sessions = {}
+        retained = {}
+        for key in sorted(self.days):
+            if key > target:
+                continue
+            record = self.days[key]
+            totals = ev_totals(record)
+            retained[key] = totals
+            for session in totals.get("sessions", []):
+                if session.get("start"):
+                    sessions[str(session["start"])] = session
+        events = day.get("decisions")
+        if events is None:
+            events = decision_history(day.get("samples", []))
+        combined = {(e["time"], e.get("module", "battery")): e
+                    for e in [*events, *day.get("changes", [])]}
         for name, prefix in (("month", target[:7]), ("year", target[:4])):
-            entries = [d.get("ev_finance") or ev_finance(d.get("samples", [])) for key, d in self.days.items() if key.startswith(prefix) and key <= target]
-            periods[name] = {k: sum(e.get(k, 0) for e in entries) for k in ("energy", "solar", "battery", "peak", "offpeak", "unattributed_kwh", "reimbursement", "estimated_cost", "priced_kwh")}
+            entries = [v for k, v in retained.items() if k.startswith(prefix)]
+            periods[name] = {k: sum(e.get(k, 0) for e in entries) for k in ("observed_minutes", "energy", "solar", "battery", "peak", "offpeak", "unattributed_kwh", "reimbursement", "estimated_cost", "priced_kwh")}
         return {
+            "ev_sessions": list(reversed(sessions.values())),
             "ev_periods": periods,
-            "ev_finance": day.get("ev_finance") or ev_finance(day.get("samples", [])),
+            "ev_finance": ev_totals(day),
             "forecasts": forecasts, "actual": day.get("actual", {}),
             "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
             "replay": day["replay"] if "replay" in day else replay(day.get("samples", [])),
             "finance": day["finance"] if "finance" in day else finance(day.get("samples", [])),
-            "decisions": day["decisions"] if "decisions" in day else decision_history(day.get("samples", [])),
+            "decisions": sorted(combined.values(), key=lambda event: event["time"]),
             "accuracy": {reference: self.accuracy(target, reference) for reference in ("morning", "previous")},
         }
 

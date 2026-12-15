@@ -30,7 +30,14 @@
           "legacy_import": "Importer l’historique V6.1 disponible",
           "solcast_cache": "Lire le détail horaire depuis le cache Solcast",
           "max_discharge_kw": "Puissance maximale de décharge simulée (kW)",
-          "p1_power": "Puissance du compteur P1 (facultatif)"
+          "p1_power": "Puissance du compteur P1 (facultatif)",
+          "ev_power": "Puissance EV (W ou kW)",
+          "ev_energy": "Compteur EV cumulé",
+          "ev_session": "Session Smappee (énergie)",
+          "ev_connected": "Véhicule branché",
+          "ev_reimbursement": "Remboursement employeur (€/kWh)",
+          "ev_limit_w": "Plafond EV simulé (W)",
+          "strategy_delay_s": "Temporisation des stratégies (s)"
         }
       }
     },
@@ -74,7 +81,14 @@
           "solcast_cache": "Lire le détail horaire depuis le cache Solcast",
           "viewer_user_id": "Compte SmartEMS en lecture seule",
           "max_discharge_kw": "Puissance maximale de décharge simulée (kW)",
-          "p1_power": "Puissance du compteur P1 (facultatif)"
+          "p1_power": "Puissance du compteur P1 (facultatif)",
+          "ev_power": "Puissance EV (W ou kW)",
+          "ev_energy": "Compteur EV cumulé",
+          "ev_session": "Session Smappee (énergie)",
+          "ev_connected": "Véhicule branché",
+          "ev_reimbursement": "Remboursement employeur (€/kWh)",
+          "ev_limit_w": "Plafond EV simulé (W)",
+          "strategy_delay_s": "Temporisation des stratégies (s)"
         }
       }
     },

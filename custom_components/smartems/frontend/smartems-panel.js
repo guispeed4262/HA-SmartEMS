@@ -182,7 +182,7 @@ class SmartEMSPanel extends HTMLElement {
         <section><details open><summary>Chronologie des décisions SmartEMS</summary>
           <div class="controls"><label>Module <select id="audit-module"><option value="all">Tous les EMS</option><option value="battery">Battery EMS</option><option value="solar">Solar EMS</option><option value="ev">EV EMS</option></select></label></div>
           <small>Simulation : aucune commande envoyée par ce journal. Les décisions Solar et EV seront affichées lorsque leurs moteurs fourniront des événements archivés.</small>
-          <ul id="audit" style="list-style:none;padding:0"></ul></details></section><section><details><summary>Journal des erreurs <span id="audit-error-count"></span></summary><ul id="audit-errors" style="list-style:none;padding:0"></ul></details></section>
+          <ul id="audit" style="list-style:none;padding:0"></ul></details></section><section><details><summary>Blocages et erreurs <span id="audit-error-count"></span></summary><ul id="audit-errors" style="list-style:none;padding:0"></ul></details></section>
         </div>
       </main>`;
     this.$("menu").onclick = () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
@@ -284,16 +284,69 @@ class SmartEMSPanel extends HTMLElement {
       ]));
       return;
     }
+    const { ev_finance: daily, ev_periods: periods, ev_sessions: sessions = [], live } = this.data;
+    const when = value => {
+      const dt = new Date(value);
+      return value && Number.isFinite(+dt) ? dt.toLocaleString("fr-BE", {timeZone:this.data.zone}) : "—";
+    };
+    const summary = (label, record) => {
+      if (!record?.observed_minutes) return section(label, [["Compteur EV", "Aucun intervalle exploitable"]]);
+      const complete = Math.abs(record.energy - record.priced_kwh) < 1e-6;
+      return section(label, [
+        ["Relevés exploitables", fmt(record.observed_minutes / 60, "h")],
+        ["Consommation", fmt(record.energy, "kWh")],
+        ...[["Solaire","solar"],["Batterie","battery"],["Réseau HP","peak"],["Réseau HC","offpeak"],["Indéterminé","unattributed_kwh"]]
+          .map(([name,key]) => [name, fmt(record[key], "kWh")]),
+        ["Remboursement", fmt(record.reimbursement, "€")],
+        ["Coût estimé hors batterie et indéterminé", fmt(record.estimated_cost, "€")],
+        ["Solde estimé", complete ? fmt(record.reimbursement-record.estimated_cost,"€") : "Coût incomplet"]
+      ]);
+    };
+    const history = section("Sessions enregistrées jusqu’au " + this.loadedDate,
+      sessions.length ? sessions.map(s => [when(s.start), fmt(s.energy,"kWh")+" · "+(s.end ? when(s.end) : "fin inconnue")]) :
+      [["Historique", "Aucune session horodatée"]]);
+    history.style.cssText = "max-height:420px;overflow:auto";
+    const nav = section("Date du bilan", []);
+    const picker = document.createElement("input");
+    picker.type = "date";
+    picker.value = this.loadedDate;
+    picker.max = this.data.today;
+    picker.onchange = () => {
+      if (!picker.value) return;
+      this.$("date").value = picker.value;
+      this.load();
+    };
+    nav.append(picker);
+    const latest = sessions[0];
+    const cards = [
+      nav,
+      section("Simulation EV", [
+        ["Puissance", display(states[config.ev_power])], ["Compteur", display(states[config.ev_energy])],
+        ["Véhicule branché", display(states[config.ev_connected])],
+        ["Remboursement actuel", Number.isFinite(live?.reimbursement) ? live.reimbursement+" €/kWh" : "—"],
+        ["Décision", live?.events?.find(e=>e.module==="ev")?.action || "Configurer les sources EV"],
+        ["Origine", "Répartition estimée au prorata des puissances observées"]
+      ]),
+      summary(this.loadedDate,daily), summary("Mois à cette date",periods?.month),
+      summary("Année à cette date",periods?.year), history
+    ];
     const candidates = Object.keys(states).filter(id => /^sensor\..+_connector_\d+_puissance$/.test(id)
       && Boolean(states[id.replace(/_puissance$/, "_etat_evse")])
       && Boolean(states[id.replace(/_puissance$/, "_session")]));
+    if (config.ev_power) {
+      const chosen = candidates.filter(id => id === config.ev_power);
+      candidates.splice(0, candidates.length, ...chosen);
+    }
     if (candidates.length !== 1) {
-      box.replaceChildren(section("Recharge EV", [["Smappee", candidates.length ? "Plusieurs connecteurs détectés : sélection nécessaire" : "Aucun connecteur compatible détecté"]]));
+      box.replaceChildren(section("Dernière session enregistrée", [
+        ["Début",when(latest?.start)],["Fin",when(latest?.end)],["Énergie",fmt(latest?.energy,"kWh")],
+        ["Source",config.ev_session || "Sélectionner la session dans les options"]
+      ]), ...cards);
       return;
     }
     const prefix = candidates[0].slice(7, -"_puissance".length);
     const get = (suffix, domain = "sensor") => states[domain + "." + prefix + "_" + suffix];
-    const session = get("session");
+    const session = config.ev_session ? states[config.ev_session] : get("session");
     const attrs = session?.attributes || {};
     const stationPrefix = prefix.replace(/_connector_\d+$/, "");
     const mqtt = Object.keys(states).filter(id => id.startsWith("binary_sensor.") && id.endsWith("_mqtt_connecte") && stationPrefix.includes(id.slice(14, -"_mqtt_connecte".length)));
@@ -319,12 +372,7 @@ class SmartEMSPanel extends HTMLElement {
         ["Fin", date(attrs.session_ended_at || attrs.to)], ["Durée", attrs.duration_formatted],
         ["État", attrs.status], ["Pilotage", "Lecture seule"],
       ]),
-      section("Bilan énergétique de la session", [
-        ["Énergie mesurée", fmt(sessionEnergy, "kWh")],
-        ["Origine solaire / HP / HC", "Non déterminée sans historique synchronisé"],
-        ["Remboursement", "Tarif à configurer"],
-        ["Coût et bénéfice", "Non calculés sans données suffisantes"],
-      ])
+      ...cards
     );
   }
 
@@ -553,9 +601,9 @@ class SmartEMSPanel extends HTMLElement {
       details.textContent = row.reason || row.missing_inputs?.join(" · ") || "Justification détaillée non archivée.";
       const metadata = document.createElement("small");
       const fields = [["Valeur actuelle",row.current],["Cible",row.target],["SOC",row.soc],["PV (W)",row.pv_power],["EV (W)",row.ev_power],["Tarif",row.tariff]];
-      metadata.textContent = ["Simulation", "Commande envoyée : non", ...fields.filter(([,v])=>v!==undefined && v!==null).map(([k,v])=>k+" : "+v)].join(" · ");
+      metadata.textContent = [({blocked:"Bloquée",executed:"Exécutée",simulated:"Simulée"})[row.status] || "Simulation", row.unit, ...fields.filter(([,v])=>v!==undefined && v!==null).map(([k,v])=>k+" : "+v)].join(" · ");
       item.append(heading,details,metadata);
-      if (row.decision === "insufficient_data") {
+      if (row.status === "blocked" || row.decision === "insufficient_data") {
         item.style.borderInlineStartColor = "var(--error-color, #dc2626)";
         errors.push(item);
       } else {

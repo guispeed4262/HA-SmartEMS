@@ -1,11 +1,11 @@
-# HA SmartEMS 7.1
+# HA SmartEMS 7.2
 
-Home Assistant custom integration for Huawei Solar, Solcast and Open-Meteo. Version 7.1 runs in simulation. Huawei retains control of the battery during normal operation, Home Assistant restarts and outages.
+Home Assistant custom integration for Huawei Solar, Solcast and Open-Meteo. Version 7.2 runs in simulation. Huawei retains control of the battery during normal operation, Home Assistant restarts and outages.
 
 ## Installation HACS
 
 1. Dans **HACS → Dépôts personnalisés**, ajouter `https://github.com/guispeed4262/HA-SmartEMS`, catégorie **Intégration**.
-2. Télécharger la version de la branche `main` (7.1.0) et redémarrer Home Assistant.
+2. Télécharger la version de la branche `main` (7.2.0) et redémarrer Home Assistant.
 3. Dans **Paramètres → Appareils et services → Ajouter une intégration**, sélectionner **HA SmartEMS**. Une installation SmartEMS existante se configure via ses options.
 4. Ouvrir **SmartEMS** dans la barre latérale avec un compte administrateur.
 
@@ -45,3 +45,12 @@ MIT pour HA SmartEMS. Apache ECharts 5.6.0 est distribué localement avec sa lic
 Le volet SmartEMS inclut **Vue générale**, **Onduleurs**, **Historique** et **Prévisions et simulation**. Les trois premières vues reprennent les capteurs existants et l’historique Recorder via les cartes Home Assistant. Elles utilisent les entités configurées et, lorsque ces entités existent, les compteurs d’énergie et diagnostics du tableau V6.1.
 
 L’onglet **Panneaux** charge la carte personnalisée Toiture à partir de la configuration et des ressources Lovelace existantes. Il réutilise la disposition et les capteurs de cette carte. Le tableau Photovoltaïque d’origine doit rester présent pour cette fonctionnalité. S’il est déclaré comme tableau distinct avec un titre contenant « Photovoltaïque », SmartEMS affiche un lien direct. Pour Solcast, l’import V6.1 permet de reprendre le détail de ses captures Aujourd’hui et Demain lorsque le cache Solcast ne fournit pas de série horaire.
+
+
+## Recharge EV et décisions en 7.2
+
+Configurer dans les options les capteurs de puissance, compteur cumulatif d’énergie importée par la borne, session en Wh/kWh avec date de début, et connexion (binaire ou état EVCC A/B/C/D). Renseigner les tarifs en €/kWh, remboursement compris. Le taux employeur par défaut est nul. Les modifications valent pour les prochains relevés. La simulation utilise un plafond EV de 3 700 W et une temporisation de 120 s modifiables. Le seuil solaire est de 1 400 W. Aucun ordre matériel n’est envoyé.
+
+Les changements de capteur sont regroupés sur deux secondes. Les relevés et la sauvegarde restent à la minute. La chronologie distingue les simulations des blocages. La cible batterie indique une limite de décharge, la cible solaire un SOC théorique hors pertes et usages.
+
+Dans Recharge EV, choisir une date pour consulter le jour et les cumuls à cette date dans les 365 jours conservés. Les intervalles dépassant deux minutes et les baisses de compteur sont exclus. L’intervalle de minuit est affecté au nouveau jour. Les sessions sont dédupliquées par début observé. Les parts PV, batterie, HP et HC sont estimées. Le coût inclut le manque à gagner sur injection. Le solde est masqué si une part est non valorisée. Un historique absent ne peut pas être reconstitué automatiquement.

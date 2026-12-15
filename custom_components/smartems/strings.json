@@ -30,7 +30,14 @@
           "legacy_import": "Import available V6.1 history",
           "solcast_cache": "Read hourly detail from the Solcast cache",
           "max_discharge_kw": "Maximum battery discharge power for replay (kW)",
-          "p1_power": "P1 meter signed power (optional)"
+          "p1_power": "P1 meter signed power (optional)",
+          "ev_power": "EV power",
+          "ev_energy": "Cumulative EV meter",
+          "ev_session": "Smappee session energy",
+          "ev_connected": "Vehicle connected",
+          "ev_reimbursement": "Employer reimbursement (€/kWh)",
+          "ev_limit_w": "Simulated EV limit (W)",
+          "strategy_delay_s": "Strategy delay (s)"
         }
       }
     },
@@ -74,7 +81,14 @@
           "solcast_cache": "Read hourly detail from the Solcast cache",
           "viewer_user_id": "Read-only SmartEMS account",
           "max_discharge_kw": "Maximum battery discharge power for replay (kW)",
-          "p1_power": "P1 meter signed power (optional)"
+          "p1_power": "P1 meter signed power (optional)",
+          "ev_power": "EV power",
+          "ev_energy": "Cumulative EV meter",
+          "ev_session": "Smappee session energy",
+          "ev_connected": "Vehicle connected",
+          "ev_reimbursement": "Employer reimbursement (€/kWh)",
+          "ev_limit_w": "Simulated EV limit (W)",
+          "strategy_delay_s": "Strategy delay (s)"
         }
       }
     },
