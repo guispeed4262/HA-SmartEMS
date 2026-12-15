@@ -29,6 +29,7 @@ class SmartEMSPanel extends HTMLElement {
     this._hass = value;
     const cards = this.$("huawei")?.querySelectorAll(":scope > :not(.overview-totals), :scope > .overview-totals > *");
     for (const card of cards || []) card.hass = value;
+    if (this.data && ["ev", "battery"].includes(this.page)) this.showEnergyDetails(this.page);
     if (this.isConnected && !this.timer) this.start();
   }
 
@@ -124,8 +125,10 @@ class SmartEMSPanel extends HTMLElement {
         <nav id="view-navigation" aria-label="Vues SmartEMS" hidden>
           <button data-page="overview">Vue générale</button>
           <button data-page="forecast">Prévisions et simulation</button>
-          <button data-page="inverters">Onduleurs</button>
+          <button data-page="battery">Batterie</button>
+          <button data-page="ev">Recharge EV</button>
           <button data-page="roof">Panneaux</button>
+          <button data-page="inverters">Onduleurs</button>
           <button data-page="history">Historique</button>
           <a id="legacy-dashboard" hidden>Tableau photovoltaïque d’origine</a>
         </nav>
@@ -209,9 +212,79 @@ class SmartEMSPanel extends HTMLElement {
     for (const button of this.shadowRoot.querySelectorAll("[data-page]")) {
       button.setAttribute("aria-pressed", String(button.dataset.page === page));
     }
+    this.huaweiRequest = (this.huaweiRequest || 0) + 1;
     if (forecast) this.plot();
     else if (page === "roof") showRoof(this);
+    else if (this.data && ["ev", "battery"].includes(page)) this.showEnergyDetails(page);
     else if (this.data) showHuawei(this, page);
+  }
+
+  showEnergyDetails(page) {
+    const box = this.$("huawei");
+    const states = this._hass?.states || {};
+    const config = this.data?.sources || {};
+    const section = (title, rows) => {
+      const card = document.createElement("article");
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      card.append(heading);
+      for (const [label, value] of rows) {
+        const row = document.createElement("p");
+        const name = document.createElement("small");
+        name.textContent = label + " : ";
+        const strong = document.createElement("strong");
+        strong.textContent = value ?? "—";
+        row.append(name, strong);
+        card.append(row);
+      }
+      return card;
+    };
+    const display = state => !state || ["unknown", "unavailable"].includes(state.state)
+      ? "—" : state.state + (state.attributes?.unit_of_measurement ? " " + state.attributes.unit_of_measurement : "");
+    if (page === "battery") {
+      const summary = document.createElement("smartems-battery-summary");
+      summary.setConfig({level: config.battery_soc, batteryPower: config.battery_power, capacity: this.data?.battery_capacity});
+      summary.hass = this._hass;
+      box.replaceChildren(summary, section("Mesures batterie", [
+        ["SOC", display(states[config.battery_soc])],
+        ["Puissance", display(states[config.battery_power])],
+        ["Capacité", this.data?.battery_capacity != null ? this.data.battery_capacity + " kWh" : "—"],
+        ["Pilotage", "Simulation · Huawei conserve le contrôle"],
+      ]));
+      return;
+    }
+    const candidates = Object.keys(states).filter(id => /^sensor\..+_connector_\d+_puissance$/.test(id)
+      && /smappee/i.test(states[id].attributes?.attribution || ""));
+    if (candidates.length !== 1) {
+      box.replaceChildren(section("Recharge EV", [["Smappee", candidates.length ? "Plusieurs connecteurs détectés : sélection nécessaire" : "Aucun connecteur compatible détecté"]]));
+      return;
+    }
+    const prefix = candidates[0].slice(7, -"_puissance".length);
+    const get = (suffix, domain = "sensor") => states[domain + "." + prefix + "_" + suffix];
+    const session = get("session");
+    const attrs = session?.attributes || {};
+    const date = value => {
+      const parsed = new Date(value);
+      return value && Number.isFinite(parsed.getTime()) ? parsed.toLocaleString("fr-BE", {timeZone: this._hass.config.time_zone}) : "—";
+    };
+    const evse = get("etat_evse");
+    const evcc = get("etat_evcc");
+    const vehicle = evcc?.state === "A" ? "Débranché" : ["B", "C", "D"].includes(evcc?.state) ? "Branché" : "—";
+    box.replaceChildren(
+      section("Recharge automobile · Smappee", [
+        ["Véhicule", vehicle], ["État borne", display(evse)], ["État charge", display(get("etat_de_charge"))],
+        ["Puissance", display(get("puissance"))], ["Courant", display(get("courant"))],
+        ["Limite de courant", display(get("limite_de_courant_de_charge", "number"))],
+        ["Courant maximal", display(get("courant_maximal", "number"))],
+        ["Mode", display(get("mode_de_charge", "select"))],
+        ["Énergie cumulée", display(get("energie_importee"))],
+      ]),
+      section("Dernière session", [
+        ["Énergie", display(session)], ["Début", date(attrs.session_started_at || attrs.from)],
+        ["Fin", date(attrs.session_ended_at || attrs.to)], ["Durée", attrs.duration_formatted],
+        ["État", attrs.status], ["Pilotage", "Lecture seule"],
+      ])
+    );
   }
 
   start() {
@@ -276,7 +349,8 @@ class SmartEMSPanel extends HTMLElement {
       this.$("panel-access").hidden = true;
       if (this.consumptionCard) this.consumptionCard.history = result;
       this.loadedDate = date;
-      if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);
+      if (["ev", "battery"].includes(this.page)) this.showEnergyDetails(this.page);
+      else if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);
       if (!this.page || this.page === "forecast") {
         this.$("forecast").hidden = false;
         this.plot();
