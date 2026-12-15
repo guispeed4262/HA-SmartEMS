@@ -569,13 +569,13 @@ class SmartEMSPanel extends HTMLElement {
       empty.textContent = "Aucune erreur archivée pour ce module et cette date.";
       errors.push(empty);
     }
-    errorList.replaceChildren(...errors);
+    errorList.replaceChildren(...errors.reverse());
     if (!items.length) {
       const empty = document.createElement("li");
       empty.textContent = "Aucune décision archivée pour ce module et cette date.";
       items.push(empty);
     }
-    list.replaceChildren(...items);
+    list.replaceChildren(...items.reverse());
   }
 
   appendRow(table, values) {
