@@ -196,7 +196,7 @@ class Monitor(DataUpdateCoordinator):
             "time": now.isoformat(), "soc": soc, "pv1_dc": pv1, "pv2_dc": pv2,
             "pv_dc": sum(pv_values) if None not in pv_values else None,
             "ac1": ac1, "ac2": ac2, "battery": battery, "grid": grid, "house": house,
-            "tariff": price, "period": "peak" if is_peak else "offpeak", "actual_today": actual,
+            "injection_tariff": config["injection"], "tariff": price, "period": "peak" if is_peak else "offpeak", "actual_today": actual,
             "solcast_end_of_day": actual + sol_remaining if None not in (actual, sol_remaining) else None,
             "open_meteo_end_of_day": actual + meteo_remaining if None not in (actual, meteo_remaining) else None,
             "mode": "simulation",
