@@ -8,6 +8,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .archive import Archive
+from .ems_simulation import recommendations
 from .config_flow import DEFAULTS, parse_hours
 from .engine import ENERGY, POWER, finite, peak_period, quantity, rates, simulate
 from .forecast import hourly, normalize, structured, timestamp
@@ -128,7 +129,7 @@ class Monitor(DataUpdateCoordinator):
                     )
         self.archive.preview_migrated = True
         await self.tick()
-        self.cancel = async_track_time_interval(self.hass, self.tick, timedelta(minutes=5))
+        self.cancel = async_track_time_interval(self.hass, self.tick, timedelta(seconds=60))
 
     async def tick(self, scheduled=None):
         async with self.lock:
@@ -207,6 +208,7 @@ class Monitor(DataUpdateCoordinator):
         }
         if config.get("strategy") == "self_consumption" and data["decision"] != "insufficient_data":
             data["decision"] = "native"
+        data["events"] = recommendations(self, data, remaining)
         day = self.archive.day(target)
         day["samples"].append(data)
         if actual is not None and actual >= 0:
