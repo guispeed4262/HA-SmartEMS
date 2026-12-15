@@ -6,6 +6,7 @@ from homeassistant.util import dt as dt_util
 
 from .consumption import daily_consumption
 from .engine import finance
+from .ev_history import ev_finance
 from .replay import replay
 
 
@@ -61,6 +62,7 @@ class Archive:
                 data["consumption"] = daily_consumption(samples)
             if "finance" in data:
                 continue
+            data["ev_finance"] = ev_finance(samples)
             data["finance"] = finance(samples)
             data["replay"] = replay(samples)
             data["decisions"] = decision_history(samples)
@@ -87,6 +89,7 @@ class Archive:
         forecasts = {key.split("/")[0]: value for key, value in day.get("forecasts", {}).items()
                      if key.endswith("/" + kind)}
         return {
+            "ev_finance": day.get("ev_finance") or ev_finance(day.get("samples", [])),
             "forecasts": forecasts, "actual": day.get("actual", {}),
             "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
             "replay": day["replay"] if "replay" in day else replay(day.get("samples", [])),
