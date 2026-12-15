@@ -182,7 +182,7 @@ class SmartEMSPanel extends HTMLElement {
         <section><details open><summary>Chronologie des décisions SmartEMS</summary>
           <div class="controls"><label>Module <select id="audit-module"><option value="all">Tous les EMS</option><option value="battery">Battery EMS</option><option value="solar">Solar EMS</option><option value="ev">EV EMS</option></select></label></div>
           <small>Simulation : aucune commande envoyée par ce journal. Les décisions Solar et EV seront affichées lorsque leurs moteurs fourniront des événements archivés.</small>
-          <ul id="audit" style="list-style:none;padding:0"></ul></details></section>
+          <ul id="audit" style="list-style:none;padding:0"></ul></details></section><section><details><summary>Journal des erreurs <span id="audit-error-count"></span></summary><ul id="audit-errors" style="list-style:none;padding:0"></ul></details></section>
         </div>
       </main>`;
     this.$("menu").onclick = () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true }));
@@ -411,6 +411,8 @@ class SmartEMSPanel extends HTMLElement {
       this.$("hourly").replaceChildren();
       this.$("accuracy-period").textContent = "";
       this.$("audit").replaceChildren();
+      this.$("audit-errors").replaceChildren();
+      this.$("audit-error-count").textContent = "";
       this.$("replay").replaceChildren();
       this.$("replay-coverage").textContent = "";
       this.$("status").textContent = error.message || "Historique indisponible.";
@@ -533,6 +535,7 @@ class SmartEMSPanel extends HTMLElement {
     const colors = {battery:"#16a34a", solar:"#d97706", ev:"#2563eb"};
     const previous = new Map();
     const items = [];
+    const errors = [];
     const rows = [...(this.data.decisions || [])].sort((a,b) => new Date(a.time)-new Date(b.time));
     for (const row of rows) {
       const module = row.module || "battery";
@@ -552,8 +555,21 @@ class SmartEMSPanel extends HTMLElement {
       const fields = [["Valeur actuelle",row.current],["Cible",row.target],["SOC",row.soc],["PV (W)",row.pv_power],["EV (W)",row.ev_power],["Tarif",row.tariff]];
       metadata.textContent = ["Simulation", "Commande envoyée : non", ...fields.filter(([,v])=>v!==undefined && v!==null).map(([k,v])=>k+" : "+v)].join(" · ");
       item.append(heading,details,metadata);
-      items.push(item);
+      if (row.decision === "insufficient_data") {
+        item.style.borderInlineStartColor = "var(--error-color, #dc2626)";
+        errors.push(item);
+      } else {
+        items.push(item);
+      }
     }
+    const errorList = this.$("audit-errors");
+    this.$("audit-error-count").textContent = "(" + errors.length + ")";
+    if (!errors.length) {
+      const empty = document.createElement("li");
+      empty.textContent = "Aucune erreur archivée pour ce module et cette date.";
+      errors.push(empty);
+    }
+    errorList.replaceChildren(...errors);
     if (!items.length) {
       const empty = document.createElement("li");
       empty.textContent = "Aucune décision archivée pour ce module et cette date.";
