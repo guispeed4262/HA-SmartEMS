@@ -48,11 +48,13 @@ class Archive:
         self.rows = []
         self.preview_migrated = False
         self.days = {}
+        self.runtime = {}
 
     async def load(self):
         data = await self.store.async_load() or {}
         self.rows = data.get("rows", [])
         self.preview_migrated = data.get("preview_migrated", False)
+        self.runtime = data.get("runtime", {})
         self.days = data.get("days", {})
 
     def day(self, target):
@@ -73,6 +75,7 @@ class Archive:
             if "finance" in data:
                 continue
             data["ev_finance"] = ev_totals(data)
+            data["ev_finance"]["curve"] = []
             data["finance"] = finance(samples)
             data["replay"] = replay(samples)
             data["decisions"] = decision_history(samples)
@@ -123,7 +126,9 @@ class Archive:
             "ev_periods": periods,
             "ev_finance": ev_totals(day),
             "forecasts": forecasts, "actual": day.get("actual", {}),
-            "actual_total": day.get("actual_total"), "samples": day.get("samples", []),
+            "actual_total": day.get("actual_total"), "samples": [
+                {k:r.get(k) for k in ("time","grid","battery","pv_dc","house","soc","ev_power")}
+                for r in day.get("samples",[])],
             "replay": day["replay"] if "replay" in day else replay(day.get("samples", [])),
             "finance": day["finance"] if "finance" in day else finance(day.get("samples", [])),
             "decisions": sorted(combined.values(), key=lambda event: event["time"]),
@@ -158,5 +163,5 @@ class Archive:
     async def save(self, now):
         self.prune(now)
         await self.store.async_save({
-            "rows": self.rows, "days": self.days, "preview_migrated": self.preview_migrated,
+            "runtime": self.runtime, "rows": self.rows, "days": self.days, "preview_migrated": self.preview_migrated,
         })

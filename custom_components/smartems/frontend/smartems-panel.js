@@ -1,3 +1,4 @@
+import {renderPlan, sessions as sessionBoard} from "./energy8.js?v=8.0.0";
 import { displayDate } from "./date-display.js?v=7.1.13";
 import { showRoof } from "./roof-view.js?v=7.1.3";
 import "./vendor/echarts.min.js";
@@ -29,7 +30,7 @@ class SmartEMSPanel extends HTMLElement {
     this._hass = value;
     const cards = this.$("huawei")?.querySelectorAll(":scope > :not(.overview-totals), :scope > .overview-totals > *");
     for (const card of cards || []) card.hass = value;
-    if (this.data && ["ev", "battery"].includes(this.page)) this.showEnergyDetails(this.page);
+    if (this.data && this.page === "battery") this.showEnergyDetails(this.page);
     if (this.isConnected && !this.timer) this.start();
   }
 
@@ -120,11 +121,12 @@ class SmartEMSPanel extends HTMLElement {
         td:first-child,th:first-child{text-align:left}
       </style>
       <main>
-        <header><div><button id="menu" aria-label="Ouvrir le menu Home Assistant">☰</button><h1>SmartEMS</h1></div><small>Simulation</small></header>
+        <header><div><button id="menu" aria-label="Ouvrir le menu Home Assistant">☰</button><h1>SmartEMS</h1></div><small id="pilot-status">Simulation</small></header>
         <p id="panel-access" role="status" hidden></p>
         <nav id="view-navigation" aria-label="Vues SmartEMS" hidden>
           <button data-page="overview">Vue générale</button>
           <button data-page="forecast">Prévisions et simulation</button>
+          <button data-page="plan">Plan 48 h et bilans</button>
           <button data-page="battery">Batterie</button>
           <button data-page="ev">Recharge EV</button>
           <button data-page="roof">Panneaux</button>
@@ -181,7 +183,7 @@ class SmartEMSPanel extends HTMLElement {
         </section>
         <section><details open><summary>Chronologie des décisions SmartEMS</summary>
           <div class="controls"><label>Module <select id="audit-module"><option value="all">Tous les EMS</option><option value="battery">Battery EMS</option><option value="solar">Solar EMS</option><option value="ev">EV EMS</option></select></label></div>
-          <small>Simulation : aucune commande envoyée par ce journal. Les décisions Solar et EV seront affichées lorsque leurs moteurs fourniront des événements archivés.</small>
+          <small>Une exécution requiert la confirmation du script local. Les projections solaires restent simulées.</small>
           <ul id="audit" style="list-style:none;padding:0"></ul></details></section><section><details><summary>Blocages et erreurs <span id="audit-error-count"></span></summary><ul id="audit-errors" style="list-style:none;padding:0"></ul></details></section>
         </div>
       </main>`;
@@ -220,6 +222,7 @@ class SmartEMSPanel extends HTMLElement {
     if (forecast) this.plot();
     else if (page === "roof") showRoof(this);
     else if (this.data && ["ev", "battery"].includes(page)) this.showEnergyDetails(page);
+    else if (this.data && page === "plan") renderPlan(this);
     else if (this.data) showHuawei(this, page);
   }
 
@@ -280,7 +283,7 @@ class SmartEMSPanel extends HTMLElement {
         ["Limite de charge", display(relatedBattery("puissance_maximale_de_charge"))],
         ["Limite de décharge", display(relatedBattery("puissance_maximale_de_decharge"))],
         ["Charge réseau", display(relatedBattery("charge_depuis_le_reseau"))],
-        ["Pilotage", "Simulation · Huawei conserve le contrôle"],
+        ["Pilotage", this.data.control.message],
       ]));
       return;
     }
@@ -319,8 +322,8 @@ class SmartEMSPanel extends HTMLElement {
     nav.append(picker);
     const latest = sessions[0];
     const cards = [
-      nav,
-      section("Simulation EV", [
+      nav, sessionBoard(this.data),
+      section("État EV", [
         ["Puissance", display(states[config.ev_power])], ["Compteur", display(states[config.ev_energy])],
         ["Véhicule branché", display(states[config.ev_connected])],
         ["Remboursement actuel", Number.isFinite(live?.reimbursement) ? live.reimbursement+" €/kWh" : "—"],
@@ -370,7 +373,7 @@ class SmartEMSPanel extends HTMLElement {
       section("Dernière session", [
         ["Énergie", display(session)], ["Début", date(attrs.session_started_at || attrs.from)],
         ["Fin", date(attrs.session_ended_at || attrs.to)], ["Durée", attrs.duration_formatted],
-        ["État", attrs.status], ["Pilotage", "Lecture seule"],
+        ["État", attrs.status], ["Pilotage", this.data.control.message],
       ]),
       ...cards
     );
@@ -438,7 +441,9 @@ class SmartEMSPanel extends HTMLElement {
       this.$("panel-access").hidden = true;
       if (this.consumptionCard) this.consumptionCard.history = result;
       this.loadedDate = date;
+      this.$("pilot-status").textContent = result.control.armed ? "PILOTAGE ARMÉ" : result.control.dirty ? "Retour natif à vérifier" : "Simulation";
       if (["ev", "battery"].includes(this.page)) this.showEnergyDetails(this.page);
+      else if (this.page === "plan") renderPlan(this);
       else if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);
       if (!this.page || this.page === "forecast") {
         this.$("forecast").hidden = false;
@@ -506,7 +511,7 @@ class SmartEMSPanel extends HTMLElement {
     }[live.decision];
     const tiles = [
       ["Batterie", format(live.soc) + " %"], ["Tarif actuel", format(live.tariff, 5) + " €/kWh"],
-      ["Décision simulée", shortDecision || "—", live.missing_inputs?.join(" · ") || decisions[live.decision]],
+      ["Décision EMS", shortDecision || "—", live.missing_inputs?.join(" · ") || decisions[live.decision]],
       ["Solcast", format(forecasts.solcast?.total) + " kWh"],
       ["Open-Meteo", format(forecasts.open_meteo?.total) + " kWh"],
       ["Production réelle", format(actual_total) + " kWh"],

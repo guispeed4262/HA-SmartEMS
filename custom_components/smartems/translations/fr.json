@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configurer HA SmartEMS",
-        "description": "Sélectionnez les capteurs existants. L’injection réseau et la charge batterie sont positives. SmartEMS démarre en simulation.",
+        "description": "Démarrage en simulation. Injection et charge batterie positives. Laisser l’autorisation d’armement désactivée pour la simulation.",
         "data": {
           "pv_1": "Entrées PV DC de l’onduleur 1",
           "pv_2": "Entrées PV DC de l’onduleur 2",
@@ -36,8 +36,27 @@
           "ev_session": "Session Smappee (énergie)",
           "ev_connected": "Véhicule branché",
           "ev_reimbursement": "Remboursement employeur (€/kWh)",
-          "ev_limit_w": "Plafond EV simulé (W)",
-          "strategy_delay_s": "Temporisation des stratégies (s)"
+          "ev_limit_w": "Plafond EV (W)",
+          "strategy_delay_s": "Temporisation des stratégies (s)",
+          "link_ok": "État de la liaison Modbus",
+          "apply_script": "Script de pilotage avec expiration",
+          "native_script": "Script de retour natif",
+          "feedback": "Confirmation des commandes",
+          "efficiency_pct": "Rendement aller-retour (%)",
+          "charge_kw": "Charge batterie maximale (kW)",
+          "inverter_kw": "Limite onduleur batterie (kW)",
+          "base_kw": "Maison sans historique (kW)",
+          "rated_cycles": "Cycles de référence pour l’usure",
+          "investment": "Coût installé (€)",
+          "watts_amp": "Puissance EV par ampère (W/A)",
+          "min_amp": "Courant minimal de la borne (A)",
+          "goal_kwh": "Objectif EV par départ (kWh, 0 désactive)",
+          "departure_hour": "Heure locale du départ (0 à 23)",
+          "stale_s": "Péremption des mesures (s)",
+          "battery_first": "Priorité à la réserve batterie",
+          "solar_only": "EV uniquement sur surplus solaire",
+          "grid_opt_in": "Autoriser la charge réseau de la batterie",
+          "allow_pilot": "Permettre l’armement manuel des commandes réelles"
         }
       }
     },
@@ -53,7 +72,7 @@
     "step": {
       "init": {
         "title": "Configurer HA SmartEMS",
-        "description": "Sélectionnez les capteurs existants. L’injection réseau et la charge batterie sont positives. SmartEMS démarre en simulation.",
+        "description": "Démarrage en simulation. Injection et charge batterie positives. Laisser l’autorisation d’armement désactivée pour la simulation.",
         "data": {
           "pv_1": "Entrées PV DC de l’onduleur 1",
           "pv_2": "Entrées PV DC de l’onduleur 2",
@@ -87,8 +106,27 @@
           "ev_session": "Session Smappee (énergie)",
           "ev_connected": "Véhicule branché",
           "ev_reimbursement": "Remboursement employeur (€/kWh)",
-          "ev_limit_w": "Plafond EV simulé (W)",
-          "strategy_delay_s": "Temporisation des stratégies (s)"
+          "ev_limit_w": "Plafond EV (W)",
+          "strategy_delay_s": "Temporisation des stratégies (s)",
+          "link_ok": "État de la liaison Modbus",
+          "apply_script": "Script de pilotage avec expiration",
+          "native_script": "Script de retour natif",
+          "feedback": "Confirmation des commandes",
+          "efficiency_pct": "Rendement aller-retour (%)",
+          "charge_kw": "Charge batterie maximale (kW)",
+          "inverter_kw": "Limite onduleur batterie (kW)",
+          "base_kw": "Maison sans historique (kW)",
+          "rated_cycles": "Cycles de référence pour l’usure",
+          "investment": "Coût installé (€)",
+          "watts_amp": "Puissance EV par ampère (W/A)",
+          "min_amp": "Courant minimal de la borne (A)",
+          "goal_kwh": "Objectif EV par départ (kWh, 0 désactive)",
+          "departure_hour": "Heure locale du départ (0 à 23)",
+          "stale_s": "Péremption des mesures (s)",
+          "battery_first": "Priorité à la réserve batterie",
+          "solar_only": "EV uniquement sur surplus solaire",
+          "grid_opt_in": "Autoriser la charge réseau de la batterie",
+          "allow_pilot": "Permettre l’armement manuel des commandes réelles"
         }
       }
     },

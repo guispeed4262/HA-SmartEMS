@@ -1,11 +1,11 @@
-# HA SmartEMS 7.2
+# HA SmartEMS 8.0
 
-Home Assistant custom integration for Huawei Solar, Solcast and Open-Meteo. Version 7.2 runs in simulation. Huawei retains control of the battery during normal operation, Home Assistant restarts and outages.
+**Démarrage en simulation, y compris après redémarrage.** Aucune commande Huawei ou Smappee en simulation. La consultation facultative du cache Solcast utilise un service de lecture. Les scripts de commande sont facultatifs et extérieurs à l’installation HACS.
 
 ## Installation HACS
 
 1. Dans **HACS → Dépôts personnalisés**, ajouter `https://github.com/guispeed4262/HA-SmartEMS`, catégorie **Intégration**.
-2. Télécharger la version de la branche `main` (7.2.0) et redémarrer Home Assistant.
+2. Télécharger la version de la branche `main` (8.0.0) et redémarrer Home Assistant.
 3. Dans **Paramètres → Appareils et services → Ajouter une intégration**, sélectionner **HA SmartEMS**. Une installation SmartEMS existante se configure via ses options.
 4. Ouvrir **SmartEMS** dans la barre latérale avec un compte administrateur.
 
@@ -28,7 +28,7 @@ Dans les options de l’intégration, sélectionnez **Compte SmartEMS en lecture
 
 Renseigner les tarifs facturés pour obtenir une estimation. Les montants affichés sont intégrés à partir des puissances observées et excluent les frais fixes. Les périodes sans échantillons et les intervalles traversant un changement de prix sont omis.
 
-La simulation recommande de laisser Huawei en autoconsommation en HP, au seuil de réserve ou lorsque l’énergie solaire restante peut remplir la batterie. En HC, elle peut recommander de préserver la batterie pour les heures pleines. Le sélecteur de stratégie permet de comparer avec l’autoconsommation seule. Les états et décisions sont archivés avec les relevés. La recharge réseau automatique est désactivée. La commande manuelle reste conditionnée à une validation sur matériel.
+Le sélecteur permet de forcer la stratégie d’autoconsommation ou de comparer automatiquement cette dernière à la réserve HP. La charge réseau de la batterie est désactivée par défaut.
 
 ## Migration V6.1
 
@@ -47,10 +47,31 @@ Le volet SmartEMS inclut **Vue générale**, **Onduleurs**, **Historique** et **
 L’onglet **Panneaux** charge la carte personnalisée Toiture à partir de la configuration et des ressources Lovelace existantes. Il réutilise la disposition et les capteurs de cette carte. Le tableau Photovoltaïque d’origine doit rester présent pour cette fonctionnalité. S’il est déclaré comme tableau distinct avec un titre contenant « Photovoltaïque », SmartEMS affiche un lien direct. Pour Solcast, l’import V6.1 permet de reprendre le détail de ses captures Aujourd’hui et Demain lorsque le cache Solcast ne fournit pas de série horaire.
 
 
-## Recharge EV et décisions en 7.2
+## Passage à la V8
 
-Configurer dans les options les capteurs de puissance, compteur cumulatif d’énergie importée par la borne, session en Wh/kWh avec date de début, et connexion (binaire ou état EVCC A/B/C/D). Renseigner les tarifs en €/kWh, remboursement compris. Le taux employeur par défaut est nul. Les modifications valent pour les prochains relevés. La simulation utilise un plafond EV de 3 700 W et une temporisation de 120 s modifiables. Le seuil solaire est de 1 400 W. Aucun ordre matériel n’est envoyé.
+1. Sauvegarder la configuration et le stockage HA avant mise à jour. Conserver l’entrée existante et son historique. Redémarrer HA après téléchargement de main et recharger le navigateur.
+2. Dans les options vérifier le sens des puissances, les tarifs complets HP/HC, le prix d’injection et le calendrier local. Pour une simulation seule, laisser **Permettre l’armement manuel** décoché et les scripts vides. Aucun package supplémentaire à installer.
+3. Renseigner la capacité, les plafonds de charge et décharge, la limite de l’onduleur, le rendement aller-retour et éventuellement le coût installé et les cycles de référence. Les valeurs proposées sont des hypothèses à adapter.
+4. Pour la borne, choisir la puissance, le compteur cumulatif d’énergie importée, la session Smappee et l’état de connexion binaire ou EVCC A/B/C/D. Renseigner le remboursement en €/kWh. Les taux s’appliquent aux futurs relevés.
+5. Ouvrir **Plan 48 h et bilans** pour les consignes, le profil et les scénarios. Vérifier le bandeau Simulation. Les changements de capteur sont regroupés sur deux secondes. L’archivage, le recalcul du plan et l’actualisation du panneau se font à la minute. La temporisation est conservée au dernier relevé enregistré.
 
-Les changements de capteur sont regroupés sur deux secondes. Les relevés et la sauvegarde restent à la minute. La chronologie distingue les simulations des blocages. La cible batterie indique une limite de décharge, la cible solaire un SOC théorique hors pertes et usages.
+### Modèles et interprétation
 
-Dans Recharge EV, choisir une date pour consulter le jour et les cumuls à cette date dans les 365 jours conservés. Les intervalles dépassant deux minutes et les baisses de compteur sont exclus. L’intervalle de minuit est affecté au nouveau jour. Les sessions sont dédupliquées par début observé. Les parts PV, batterie, HP et HC sont estimées. Le coût inclut le manque à gagner sur injection. Le solde est masqué si une part est non valorisée. Un historique absent ne peut pas être reconstitué automatiquement.
+- Les horaires sont locaux avec calcul des durées en UTC. Les prévisions horaires Solcast et Open-Meteo fraîches sont combinées. Après trois jours exploitables, le ratio des sommes réel/prévu corrige le biais dans la plage 0,5 à 1,5. Les poids dépendent de l’erreur absolue moyenne corrigée sur les références du matin. Faute de données, les poids sont égaux. Une heure absente vaut zéro dans le scénario prudent et porte la mention ND. Avec aujourd’hui et demain seuls, les 48 heures ne sont pas toutes couvertes.
+- Le profil domestique utilise la médiane des puissances hors EV par heure sur les 28 jours précédents ou la puissance de base configurable. Le plan compare sans stockage, autoconsommation et réserve des prochaines HP, avec valorisation du stock final au tarif d’achat minimal après rendement. Le choix automatique porte sur les deux scénarios avec batterie. La charge réseau exige une autorisation distincte, des HC, une prévision disponible pour la consigne et un écart tarifaire favorable après pertes.
+- L’objectif EV est une énergie à ajouter au compteur à partir du branchement observé ou du début du suivi, renouvelée à l’heure de départ quotidienne. Zéro désactive l’objectif. Mode solaire seul par défaut. Sinon les créneaux les moins chers complètent le surplus pour atteindre l’objectif. Le courant est arrondi par ampères selon le paramètre W/A de la borne. La limite de décharge demandée est nulle pendant la recharge EV. Cela ne garantit pas l’origine physique de chaque kWh.
+- Recharge EV distingue les sessions déclarées par la borne et les sessions reconstituées à partir des intervalles du compteur et de la puissance (> 50 W). Les pauses peuvent séparer les sessions. Courbe sur la date sélectionnée, export CSV des sessions jusqu’à cette date. Intervalles de plus de deux minutes et remises à zéro exclus. L’intervalle de minuit est imputé au nouveau jour. Les parts PV, batterie, HP et HC sont estimées. Coût partiel avec manque à gagner sur injection. Solde masqué si une part reste non valorisée.
+- Les bilans batterie utilisent les puissances observées et un scénario sans batterie sur les intervalles disponibles, dans les 365 jours conservés. Le gain et la fraction du coût récupérée sont des estimations. Les cycles équivalents et la fraction des cycles de référence ne mesurent pas le SOH. Le rejeu par jour agrège le flux hors batterie par quart d’heure, au SOC minimum initial, avec hypothèse de puissance 0,5 C plafonnée par l’onduleur. Les archives V7 déjà réduites à l’heure ne permettent pas de recréer les courbes minute. Les lacunes ne sont pas interpolées.
+
+### Pilotage facultatif réservé aux administrateurs
+
+La simulation se suffit à elle-même. Le [package d’exemple](examples/smartems_adapter.yaml) montre un adaptateur local avec commandes en W/A, retour d’état et expiration. Il contient des identifiants fictifs. Il suppose des entités compatibles, notamment un véritable interrupteur de suspension EV et une commande effective de charge réseau. Vérifier les unités, les limites, le mode natif et la sémantique de ces entités sur son installation. Un simple réglage d’autorisation réseau ne garantit pas une charge forcée. Ne pas activer un adaptateur non validé.
+
+- Configurer le capteur binaire de liaison Modbus et un retour de confirmation sensor ou input_text. Deux scripts distincts sont requis. Le premier reçoit request_id, lease_s (90), ev_a, discharge_w, grid_w, target_soc, mode, strategy et available_w. Le second reçoit request_id et doit suspendre l’EV, désactiver la charge réseau et rétablir les réglages natifs validés. Chaque script publie le jeton uniquement après vérification des états. L’exemple utilise script.smartems_apply, script.smartems_native et input_text.smartems_ack.
+- Autorisation dans les options puis bouton **Armer le pilotage réel** sur l’appareil SmartEMS. Chaque redémarrage ou rechargement exige un nouvel armement. Le bouton **Arrêt et retour natif** met fin au pilotage. Un retour en échec bloque le réarmement. Après une coupure, vérifier les équipements puis utiliser ce bouton pour confirmer la restauration si une commande est restée en attente.
+- Les mesures trop anciennes, une liaison en défaut ou une confirmation manquante (15 s) désarment le pilote et déclenchent une tentative de restauration si une commande a été engagée. Les baisses de limite peuvent être appliquées entre deux relevés. Pendant une transition temporisée, le pilote demande des limites nulles. En mode simulation aucune consigne n’est transmise.
+- Le minuteur de l’exemple dépend de HA et ne peut pas intervenir pendant un arrêt complet de HA ou une coupure réseau. Prévoir une expiration autonome côté équipement avant emploi réel. Les états rapportés par l’intégration ne constituent pas une mesure indépendante de l’application physique.
+
+### Vérifications
+
+Depuis la racine, lancer `python -m unittest discover -s tests` puis `node tests/panel-unit.cjs`. Le test facultatif `node tests/panel-v8.cjs` requiert Playwright et Chromium. Les doublures de HA et du navigateur ne valident pas la compatibilité avec une installation réelle.

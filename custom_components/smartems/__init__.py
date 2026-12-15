@@ -13,6 +13,7 @@ from .access import can_view
 from .const import DOMAIN
 from .consumption import consumption_history
 from .monitor import Monitor
+from .ledger import report
 
 PLATFORMS = ["sensor", "binary_sensor", "select", "button"]
 STATIC = "/smartems-static"
@@ -48,6 +49,9 @@ def history(hass, connection, msg):
     now = dt_util.now()
     period_end = monitor.tariff_period_end(now)
     connection.send_result(msg["id"], {
+        "projection": monitor.projection,
+        "ledger": report(monitor.archive.days, target, monitor.config),
+        "control": {"armed":monitor.control.armed,"dirty":monitor.control.dirty,"message":monitor.control.message},
         **result, "today": now.date().isoformat(),
         "tariff_period": "peak" if monitor.is_peak_at(now) else "offpeak",
         "tariff_period_end": period_end.isoformat() if period_end else None,
@@ -78,7 +82,7 @@ async def async_setup_entry(hass, entry):
         await panel_custom.async_register_panel(
             hass, frontend_url_path=DOMAIN, webcomponent_name="smartems-panel",
             sidebar_title="SmartEMS", sidebar_icon="mdi:solar-power",
-            module_url=f"{STATIC}/smartems-panel.js?v=7.2.0",
+            module_url=f"{STATIC}/smartems-panel.js?v=8.0.0",
             require_admin=not bool(entry.data.get("viewer_user_id")),
         )
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

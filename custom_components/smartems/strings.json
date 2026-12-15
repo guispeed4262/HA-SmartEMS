@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Configure HA SmartEMS",
-        "description": "Select existing sensors. Grid export and battery charge are positive. SmartEMS starts in simulation mode.",
+        "description": "Starts in simulation. Export and battery charging are positive. Leave arming permission disabled for simulation.",
         "data": {
           "pv_1": "Inverter 1 PV DC input",
           "pv_2": "Inverter 2 PV DC input",
@@ -36,8 +36,27 @@
           "ev_session": "Smappee session energy",
           "ev_connected": "Vehicle connected",
           "ev_reimbursement": "Employer reimbursement (€/kWh)",
-          "ev_limit_w": "Simulated EV limit (W)",
-          "strategy_delay_s": "Strategy delay (s)"
+          "ev_limit_w": "EV limit (W)",
+          "strategy_delay_s": "Strategy delay (s)",
+          "link_ok": "Link ok",
+          "apply_script": "Apply script",
+          "native_script": "Native script",
+          "feedback": "Feedback",
+          "efficiency_pct": "Efficiency pct",
+          "charge_kw": "Charge kw",
+          "inverter_kw": "Inverter kw",
+          "base_kw": "Base kw",
+          "rated_cycles": "Rated cycles",
+          "investment": "Investment",
+          "watts_amp": "Watts amp",
+          "min_amp": "Min amp",
+          "goal_kwh": "Goal kwh",
+          "departure_hour": "Departure hour",
+          "stale_s": "Stale s",
+          "battery_first": "Battery first",
+          "solar_only": "Solar only",
+          "grid_opt_in": "Grid opt in",
+          "allow_pilot": "Allow manual arming of live commands"
         }
       }
     },
@@ -53,7 +72,7 @@
     "step": {
       "init": {
         "title": "Configure HA SmartEMS",
-        "description": "Select existing sensors. Grid export and battery charge are positive. SmartEMS starts in simulation mode.",
+        "description": "Starts in simulation. Export and battery charging are positive. Leave arming permission disabled for simulation.",
         "data": {
           "pv_1": "Inverter 1 PV DC input",
           "pv_2": "Inverter 2 PV DC input",
@@ -87,8 +106,27 @@
           "ev_session": "Smappee session energy",
           "ev_connected": "Vehicle connected",
           "ev_reimbursement": "Employer reimbursement (€/kWh)",
-          "ev_limit_w": "Simulated EV limit (W)",
-          "strategy_delay_s": "Strategy delay (s)"
+          "ev_limit_w": "EV limit (W)",
+          "strategy_delay_s": "Strategy delay (s)",
+          "link_ok": "Link ok",
+          "apply_script": "Apply script",
+          "native_script": "Native script",
+          "feedback": "Feedback",
+          "efficiency_pct": "Efficiency pct",
+          "charge_kw": "Charge kw",
+          "inverter_kw": "Inverter kw",
+          "base_kw": "Base kw",
+          "rated_cycles": "Rated cycles",
+          "investment": "Investment",
+          "watts_amp": "Watts amp",
+          "min_amp": "Min amp",
+          "goal_kwh": "Goal kwh",
+          "departure_hour": "Departure hour",
+          "stale_s": "Stale s",
+          "battery_first": "Battery first",
+          "solar_only": "Solar only",
+          "grid_opt_in": "Grid opt in",
+          "allow_pilot": "Allow manual arming of live commands"
         }
       }
     },

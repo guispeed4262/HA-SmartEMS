@@ -1,0 +1,159 @@
+# Exemple facultatif de package HA. Ne pas installer pour la simulation.
+# Remplacer les entités exemple_* et valider les unités et le comportement natif.
+# Le switch EV doit pouvoir suspendre et reprendre la charge.
+# Le switch réseau doit interrompre effectivement la charge forcée.
+input_text:
+  smartems_ack:
+    name: SmartEMS confirmation
+    max: 64
+    initial: "idle"
+input_boolean:
+  smartems_lease_active:
+    name: SmartEMS consigne temporaire
+timer:
+  smartems_lease:
+    duration: "00:01:30"
+    restore: true
+script:
+  smartems_native:
+    alias: SmartEMS retour natif
+    mode: restart
+    sequence:
+      - action: switch.turn_off
+        continue_on_error: true
+        target:
+          entity_id: switch.exemple_ev_charge
+      - action: switch.turn_off
+        continue_on_error: true
+        target:
+          entity_id: switch.exemple_charge_reseau
+      - action: number.set_value
+        continue_on_error: true
+        target:
+          entity_id: number.exemple_decharge_w
+        data:
+          value: "{{ states('sensor.exemple_limite_native_w') | float }}"
+      - action: select.select_option
+        continue_on_error: true
+        target:
+          entity_id: select.exemple_mode_batterie
+        data:
+          option: maximize_self_consumption
+      - wait_template: >-
+          {{ is_state('switch.exemple_charge_reseau','off')
+             and is_state('switch.exemple_ev_charge','off')
+             and is_state('select.exemple_mode_batterie','maximize_self_consumption')
+             and is_number(states('sensor.exemple_limite_native_w'))
+             and states('number.exemple_decharge_w')|float(-1) == states('sensor.exemple_limite_native_w')|float(-2) }}
+        timeout: "00:00:10"
+        continue_on_timeout: false
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.smartems_lease_active
+      - action: timer.cancel
+        target:
+          entity_id: timer.smartems_lease
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.smartems_ack
+        data:
+          value: "{{ request_id | default('watchdog') }}"
+  smartems_apply:
+    alias: SmartEMS consigne temporaire
+    mode: single
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ request_id is defined and lease_s | int(0) == 90
+             and ev_a | int(-1) >= 0 and grid_w | int(-1) >= 0 and discharge_w | int(-1) >= 0
+             and (ev_a == 0 or (grid_w == 0 and discharge_w == 0))
+             and (grid_w == 0 or discharge_w == 0)
+             and is_number(states('sensor.exemple_limite_native_w'))
+             and discharge_w <= states('sensor.exemple_limite_native_w')|float(0)
+             and (ev_a == 0 or state_attr('number.exemple_ev_a','min') <= ev_a <= state_attr('number.exemple_ev_a','max'))
+             and (grid_w == 0 or state_attr('number.exemple_charge_reseau_w','min') <= grid_w <= state_attr('number.exemple_charge_reseau_w','max')) }}
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.smartems_lease_active
+      - action: timer.start
+        target:
+          entity_id: timer.smartems_lease
+        data:
+          duration: "00:01:30"
+      - if: "{{ ev_a == 0 }}"
+        then:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.exemple_ev_charge
+      - if: "{{ grid_w == 0 }}"
+        then:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.exemple_charge_reseau
+      - action: number.set_value
+        target:
+          entity_id: number.exemple_decharge_w
+        data:
+          value: "{{ discharge_w }}"
+      - wait_template: "{{ states('number.exemple_decharge_w')|float(-1) == discharge_w }}"
+        timeout: "00:00:04"
+        continue_on_timeout: false
+      - if: "{{ ev_a > 0 }}"
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.exemple_ev_a
+            data:
+              value: "{{ ev_a }}"
+          - wait_template: "{{ states('number.exemple_ev_a')|float(-1) == ev_a and is_state('switch.exemple_charge_reseau','off') }}"
+            timeout: "00:00:04"
+            continue_on_timeout: false
+          - action: switch.turn_on
+            target:
+              entity_id: switch.exemple_ev_charge
+      - if: "{{ grid_w > 0 }}"
+        then:
+          - action: number.set_value
+            target:
+              entity_id: number.exemple_charge_reseau_w
+            data:
+              value: "{{ grid_w }}"
+          - wait_template: "{{ states('number.exemple_charge_reseau_w')|float(-1) == grid_w and is_state('switch.exemple_ev_charge','off') }}"
+            timeout: "00:00:04"
+            continue_on_timeout: false
+          - action: switch.turn_on
+            target:
+              entity_id: switch.exemple_charge_reseau
+      - wait_template: >-
+          {{ is_state('switch.exemple_ev_charge','on' if ev_a > 0 else 'off')
+             and is_state('switch.exemple_charge_reseau','on' if grid_w > 0 else 'off')
+             and states('number.exemple_decharge_w')|float(-1) == discharge_w
+             and is_state('timer.smartems_lease','active') }}
+        timeout: "00:00:04"
+        continue_on_timeout: false
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.smartems_ack
+        data:
+          value: "{{ request_id }}"
+automation:
+  - alias: SmartEMS expiration des commandes
+    id: smartems_v8_lease
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.smartems_lease
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        seconds: "/30"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.smartems_lease_active
+        state: "on"
+      - condition: template
+        value_template: "{{ not is_state('timer.smartems_lease','active') }}"
+    actions:
+      - action: script.smartems_native

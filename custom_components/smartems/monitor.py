@@ -8,7 +8,11 @@ from homeassistant.helpers.event import async_track_time_interval, async_track_s
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
+from homeassistant.helpers.storage import Store
 from .archive import Archive
+from .control import Control
+from .coordinator8 import evaluate
+from .ledger import track, rebuild
 from .ems_simulation import recommendations
 from .config_flow import SOURCES, DEFAULTS, parse_hours
 from .engine import ENERGY, POWER, finite, peak_period, quantity, rates, simulate
@@ -27,6 +31,8 @@ class Monitor(DataUpdateCoordinator):
         self.archive = Archive(hass, entry.entry_id)
         self.cancel = None
         self.closed = False
+        self.projection = {}
+        self.control = Control(self, Store(hass, 1, "smartems_guard_"+entry.entry_id))
         self.unsubscribe = self.pending = None
         self.lock = asyncio.Lock()
 
@@ -113,6 +119,9 @@ class Monitor(DataUpdateCoordinator):
 
     async def start(self):
         await self.archive.load()
+        await self.control.start()
+        for d in self.archive.days.values():
+            rebuild(d)
         # Recover old SmartEMS snapshots without changing their original payload.
         zone = dt_util.DEFAULT_TIME_ZONE
         for row in self.archive.rows if not self.archive.preview_migrated else ():
@@ -133,7 +142,7 @@ class Monitor(DataUpdateCoordinator):
         await self.tick()
         self.cancel = async_track_time_interval(self.hass, self.tick, timedelta(seconds=60))
 
-        sources = {self.config[k] for k in (*SOURCES, "ev_connected") if self.config.get(k)}
+        sources = {self.config[k] for k in (*SOURCES, "ev_connected", "link_ok") if self.config.get(k)}
         if sources:
             self.unsubscribe = async_track_state_change_event(self.hass, list(sources), self.changed)
 
@@ -146,12 +155,20 @@ class Monitor(DataUpdateCoordinator):
         self.pending = None
         async with self.lock:
             if not self.closed:
-                await self.sample(live_only=True)
+                await self.checked_sample(True)
 
     async def tick(self, scheduled=None):
         async with self.lock:
             if not self.closed:
-                await self.sample()
+                await self.checked_sample(False)
+
+    async def checked_sample(self, live_only):
+        try:
+            await self.sample(live_only)
+        except Exception:
+            if self.control.armed:
+                await self.control.stop("Erreur de calcul")
+            raise
 
     def is_peak_at(self, local):
         return peak_period(local, parse_hours(self.config["peak_hours"]), self.config["weekdays_only"])
@@ -193,7 +210,12 @@ class Monitor(DataUpdateCoordinator):
         actual = self.number("actual_today", ENERGY)
         sol_remaining = self.number("forecast_remaining", ENERGY)
         meteo_remaining = self.number("meteo_remaining", ENERGY)
-        remaining = sol_remaining if sol_remaining is not None else meteo_remaining
+        remaining = None
+        for key, value in (("forecast_remaining", sol_remaining), ("meteo_remaining", meteo_remaining)):
+            source = self.state(key)
+            if value is not None and value>=0 and source and 0 <= (now-getattr(source,"last_reported",source.last_updated)).total_seconds() <= 43200:
+                remaining = value
+                break
         missing = []
         for key, label, value in (
             ("battery_power", "Puissance batterie", battery),
@@ -227,6 +249,11 @@ class Monitor(DataUpdateCoordinator):
             data["decision"] = "native"
         data["events"] = recommendations(self, data, remaining)
         day = self.archive.day(target)
+        if not live_only:
+            await self.capture_all(local, now, zone, target, tomorrow, config, day)
+        await evaluate(self,data,local,live_only)
+        data["mode"] = "armed" if self.control.armed else "simulation"
+        data["control_message"] = self.control.message
         changes = day.setdefault("changes", [])
         previous = {e["module"]: e for e in self.latest.get("events", [])}
         for e in data["events"]:
@@ -241,11 +268,16 @@ class Monitor(DataUpdateCoordinator):
             rows = self.archive.days.get(yesterday, {}).get("samples", [])
             if rows:
                 day["ev_previous"] = rows[-1]
+        track(day,data)
         day["samples"].append(data)
         if actual is not None and actual >= 0:
             day["actual_total"] = max(actual, day.get("actual_total", actual))
             if local.hour == 23 and local.minute >= 50:
                 day["actual_complete"] = True
+        await self.archive.save(local)
+        self.async_set_updated_data(data)
+
+    async def capture_all(self,local,now,zone,target,tomorrow,config,day):
         hour_meter = self.state("actual_hourly")
         if hour_meter:
             attrs = hour_meter.attributes
@@ -273,11 +305,11 @@ class Monitor(DataUpdateCoordinator):
                 self.capture(tomorrow_state, model, tomorrow, "previous", now, zone, cache)
         if config["legacy_import"]:
             self.legacy(now, zone)
-        await self.archive.save(local)
-        self.async_set_updated_data(data)
 
     async def stop(self):
         self.closed = True
+        if self.control.armed:
+            await self.control.stop("Arrêt de l’intégration")
         for cancel in (self.unsubscribe, self.pending):
             if cancel:
                 cancel()
