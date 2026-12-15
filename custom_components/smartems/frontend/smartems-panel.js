@@ -241,7 +241,27 @@ class SmartEMSPanel extends HTMLElement {
     };
     const display = state => !state || ["unknown", "unavailable"].includes(state.state)
       ? "—" : state.state + (state.attributes?.unit_of_measurement ? " " + state.attributes.unit_of_measurement : "");
+    const numeric = state => state && !["unknown","unavailable",""].includes(state.state) && Number.isFinite(Number(state.state)) ? Number(state.state) : null;
+    const fmt = (n, unit) => Number.isFinite(n) ? n.toLocaleString("fr-BE", {maximumFractionDigits:2}) + " " + unit : "—";
     if (page === "battery") {
+      const soc = numeric(states[config.battery_soc]);
+      const capacity = Number(this.data?.battery_capacity);
+      const powerState = states[config.battery_power];
+      const rawPower = numeric(powerState);
+      const watts = rawPower === null ? null : powerState.attributes?.unit_of_measurement === "kW" ? rawPower * 1000 : powerState.attributes?.unit_of_measurement === "W" ? rawPower : null;
+      const stored = soc !== null && soc >= 0 && soc <= 100 && capacity > 0 ? capacity * soc / 100 : null;
+      const relatedBattery = suffix => {
+        const base = config.battery_soc;
+        if (!base) return null;
+        const prefix = base.replace(/_(etat_de_charge|state_of_capacity|state_of_charge|soc)$/, "");
+        if (prefix === base) return null;
+        return ["number","sensor","switch"].map(domain => states[domain + "." + prefix.split(".").slice(1).join(".") + "_" + suffix]).find(Boolean);
+      };
+      const minimum = relatedBattery("soc_minimum");
+      const maximum = relatedBattery("soc_maximum");
+      const minSoc = numeric(minimum);
+      const usable = stored !== null && minSoc !== null && minSoc >= 0 && minSoc <= 100 ? Math.max(0, stored - capacity * minSoc / 100) : null;
+      const autonomy = usable !== null && watts < 0 ? usable * 1000 / -watts : null;
       const summary = document.createElement("smartems-battery-summary");
       summary.setConfig({level: config.battery_soc, batteryPower: config.battery_power, capacity: this.data?.battery_capacity});
       summary.hass = this._hass;
@@ -249,12 +269,20 @@ class SmartEMSPanel extends HTMLElement {
         ["SOC", display(states[config.battery_soc])],
         ["Puissance", display(states[config.battery_power])],
         ["Capacité", this.data?.battery_capacity != null ? this.data.battery_capacity + " kWh" : "—"],
+        ["Énergie stockée", fmt(stored, "kWh")],
+        ["Énergie utilisable", fmt(usable, "kWh")],
+        ["Autonomie à puissance constante", fmt(autonomy, "h")],
+        ["SOC minimum", display(minimum)], ["SOC maximum", display(maximum)],
+        ["Limite de charge", display(relatedBattery("puissance_maximale_de_charge"))],
+        ["Limite de décharge", display(relatedBattery("puissance_maximale_de_decharge"))],
+        ["Charge réseau", display(relatedBattery("charge_depuis_le_reseau"))],
         ["Pilotage", "Simulation · Huawei conserve le contrôle"],
       ]));
       return;
     }
     const candidates = Object.keys(states).filter(id => /^sensor\..+_connector_\d+_puissance$/.test(id)
-      && /smappee/i.test(states[id].attributes?.attribution || ""));
+      && Boolean(states[id.replace(/_puissance$/, "_etat_evse")])
+      && Boolean(states[id.replace(/_puissance$/, "_session")]));
     if (candidates.length !== 1) {
       box.replaceChildren(section("Recharge EV", [["Smappee", candidates.length ? "Plusieurs connecteurs détectés : sélection nécessaire" : "Aucun connecteur compatible détecté"]]));
       return;
@@ -263,6 +291,9 @@ class SmartEMSPanel extends HTMLElement {
     const get = (suffix, domain = "sensor") => states[domain + "." + prefix + "_" + suffix];
     const session = get("session");
     const attrs = session?.attributes || {};
+    const stationPrefix = prefix.replace(/_connector_\d+$/, "");
+    const mqtt = Object.keys(states).filter(id => id.startsWith("binary_sensor.") && id.endsWith("_mqtt_connecte") && stationPrefix.includes(id.slice(14, -"_mqtt_connecte".length)));
+    const sessionEnergy = numeric(session);
     const date = value => {
       const parsed = new Date(value);
       return value && Number.isFinite(parsed.getTime()) ? parsed.toLocaleString("fr-BE", {timeZone: this._hass.config.time_zone}) : "—";
@@ -272,7 +303,7 @@ class SmartEMSPanel extends HTMLElement {
     const vehicle = evcc?.state === "A" ? "Débranché" : ["B", "C", "D"].includes(evcc?.state) ? "Branché" : "—";
     box.replaceChildren(
       section("Recharge automobile · Smappee", [
-        ["Véhicule", vehicle], ["État borne", display(evse)], ["État charge", display(get("etat_de_charge"))],
+        ["MQTT", mqtt.length === 1 ? display(states[mqtt[0]]) : "—"], ["Véhicule", vehicle], ["État borne", display(evse)], ["État charge", display(get("etat_de_charge"))],
         ["Puissance", display(get("puissance"))], ["Courant", display(get("courant"))],
         ["Limite de courant", display(get("limite_de_courant_de_charge", "number"))],
         ["Courant maximal", display(get("courant_maximal", "number"))],
@@ -283,6 +314,12 @@ class SmartEMSPanel extends HTMLElement {
         ["Énergie", display(session)], ["Début", date(attrs.session_started_at || attrs.from)],
         ["Fin", date(attrs.session_ended_at || attrs.to)], ["Durée", attrs.duration_formatted],
         ["État", attrs.status], ["Pilotage", "Lecture seule"],
+      ]),
+      section("Bilan énergétique de la session", [
+        ["Énergie mesurée", fmt(sessionEnergy, "kWh")],
+        ["Origine solaire / HP / HC", "Non déterminée sans historique synchronisé"],
+        ["Remboursement", "Tarif à configurer"],
+        ["Coût et bénéfice", "Non calculés sans données suffisantes"],
       ])
     );
   }
