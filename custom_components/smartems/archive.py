@@ -11,8 +11,17 @@ from .replay import replay
 
 def decision_history(samples):
     previous = None
+    modules = {}
     changes = []
     for sample in samples:
+        if "events" in sample:
+            for event in sample["events"]:
+                module = event["module"]
+                signature = (event["decision"], event.get("reason"), event.get("status"))
+                if modules.get(module) != signature:
+                    changes.append(event)
+                    modules[module] = signature
+            continue
         decision = sample["decision"]
         missing = sample.get("missing_inputs", [])
         state = (decision, missing)
