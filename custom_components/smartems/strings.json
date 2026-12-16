@@ -56,7 +56,12 @@
           "battery_first": "Battery first",
           "solar_only": "Solar only",
           "grid_opt_in": "Grid opt in",
-          "allow_pilot": "Allow manual arming of live commands"
+          "allow_pilot": "Allow manual arming of live commands",
+          "soc_floor": "Huawei · soc floor (read only)",
+          "soc_ceiling": "Huawei · soc ceiling (read only)",
+          "charge_limit": "Huawei · charge limit (read only)",
+          "discharge_limit": "Huawei · discharge limit (read only)",
+          "grid_enabled": "Huawei · grid enabled (read only)"
         }
       }
     },
@@ -126,7 +131,12 @@
           "battery_first": "Battery first",
           "solar_only": "Solar only",
           "grid_opt_in": "Grid opt in",
-          "allow_pilot": "Allow manual arming of live commands"
+          "allow_pilot": "Allow manual arming of live commands",
+          "soc_floor": "Huawei · soc floor (read only)",
+          "soc_ceiling": "Huawei · soc ceiling (read only)",
+          "charge_limit": "Huawei · charge limit (read only)",
+          "discharge_limit": "Huawei · discharge limit (read only)",
+          "grid_enabled": "Huawei · grid enabled (read only)"
         }
       }
     },

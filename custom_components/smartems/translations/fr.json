@@ -56,7 +56,12 @@
           "battery_first": "Priorité à la réserve batterie",
           "solar_only": "EV uniquement sur surplus solaire",
           "grid_opt_in": "Autoriser la charge réseau de la batterie",
-          "allow_pilot": "Permettre l’armement manuel des commandes réelles"
+          "allow_pilot": "Permettre l’armement manuel des commandes réelles",
+          "soc_floor": "Huawei · SOC minimum (lecture)",
+          "soc_ceiling": "Huawei · SOC maximum (lecture)",
+          "charge_limit": "Huawei · Limite de charge (lecture)",
+          "discharge_limit": "Huawei · Limite de décharge (lecture)",
+          "grid_enabled": "Huawei · Charge réseau (lecture)"
         }
       }
     },
@@ -126,7 +131,12 @@
           "battery_first": "Priorité à la réserve batterie",
           "solar_only": "EV uniquement sur surplus solaire",
           "grid_opt_in": "Autoriser la charge réseau de la batterie",
-          "allow_pilot": "Permettre l’armement manuel des commandes réelles"
+          "allow_pilot": "Permettre l’armement manuel des commandes réelles",
+          "soc_floor": "Huawei · SOC minimum (lecture)",
+          "soc_ceiling": "Huawei · SOC maximum (lecture)",
+          "charge_limit": "Huawei · Limite de charge (lecture)",
+          "discharge_limit": "Huawei · Limite de décharge (lecture)",
+          "grid_enabled": "Huawei · Charge réseau (lecture)"
         }
       }
     },

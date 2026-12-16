@@ -11,6 +11,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.helpers.storage import Store
 from .archive import Archive
 from .control import Control
+from .sources import resolve, EV
 from .coordinator8 import evaluate
 from .ledger import track, rebuild
 from .ems_simulation import recommendations
@@ -28,6 +29,8 @@ class Monitor(DataUpdateCoordinator):
     def __init__(self, hass, entry):
         super().__init__(hass, _LOGGER, name="SmartEMS")
         self.config = DEFAULTS | entry.data
+        self.explicit = dict(self.config)
+        self.detected = {}
         self.archive = Archive(hass, entry.entry_id)
         self.cancel = None
         self.closed = False
@@ -142,6 +145,19 @@ class Monitor(DataUpdateCoordinator):
         await self.tick()
         self.cancel = async_track_time_interval(self.hass, self.tick, timedelta(seconds=60))
 
+    def discover(self):
+        from homeassistant.helpers import entity_registry as er
+        registry = er.async_get(self.hass)
+        found = resolve(self.hass.states.async_entity_ids(), self.explicit, registry.async_get)
+        if self.explicit.get("allow_pilot"):
+            found = {k:v for k,v in found.items() if k not in EV}
+        if self.unsubscribe and self.detected == found:
+            return
+        self.detected = found
+        self.config = self.explicit | found
+        if self.unsubscribe:
+            self.unsubscribe()
+            self.unsubscribe = None
         sources = {self.config[k] for k in (*SOURCES, "ev_connected", "link_ok") if self.config.get(k)}
         if sources:
             self.unsubscribe = async_track_state_change_event(self.hass, list(sources), self.changed)
@@ -191,6 +207,8 @@ class Monitor(DataUpdateCoordinator):
         return None
 
     async def sample(self, live_only=False):
+        if not live_only:
+            self.discover()
         now = dt_util.utcnow()
         local = dt_util.as_local(now)
         zone = local.tzinfo
@@ -268,6 +286,7 @@ class Monitor(DataUpdateCoordinator):
             rows = self.archive.days.get(yesterday, {}).get("samples", [])
             if rows:
                 day["ev_previous"] = rows[-1]
+        data["meter_source"] = config.get("ev_energy")
         track(day,data)
         day["samples"].append(data)
         if actual is not None and actual >= 0:

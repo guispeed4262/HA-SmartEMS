@@ -4,6 +4,7 @@ from homeassistant import config_entries
 from homeassistant.helpers import selector
 
 from .const import DOMAIN
+from .sources import BATTERY
 
 
 SOURCES = (
@@ -56,6 +57,9 @@ def schema(base, viewers=None):
     fields[vol.Optional("ev_connected", description={"suggested_value": base["ev_connected"]} if base.get("ev_connected") else None)] = selector.EntitySelector(selector.EntitySelectorConfig(domain=["binary_sensor", "sensor"]))
     for key, domain in (("link_ok","binary_sensor"),("apply_script","script"),("native_script","script"),("feedback",["sensor","input_text"])):
         fields[vol.Optional(key,description={"suggested_value":base[key]} if base.get(key) else None)] = selector.EntitySelector(selector.EntitySelectorConfig(domain=domain))
+    for key in BATTERY:
+        domain = "switch" if key=="grid_enabled" else "number"
+        fields[vol.Optional(key,description={"suggested_value":base[key]} if base.get(key) else None)] = selector.EntitySelector(selector.EntitySelectorConfig(domain=[domain,"sensor"]))
     for key, default in DEFAULTS.items():
         if isinstance(default, bool):
             validator = bool

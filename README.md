@@ -5,7 +5,7 @@
 ## Installation HACS
 
 1. Dans **HACS → Dépôts personnalisés**, ajouter `https://github.com/guispeed4262/HA-SmartEMS`, catégorie **Intégration**.
-2. Télécharger la version de la branche `main` (8.0.0) et redémarrer Home Assistant.
+2. Télécharger la version de la branche `main` (8.0.1) et redémarrer Home Assistant.
 3. Dans **Paramètres → Appareils et services → Ajouter une intégration**, sélectionner **HA SmartEMS**. Une installation SmartEMS existante se configure via ses options.
 4. Ouvrir **SmartEMS** dans la barre latérale avec un compte administrateur.
 
@@ -81,3 +81,7 @@ Depuis la racine, lancer `python -m unittest discover -s tests` puis `node tests
 [Rapport Graphify](graphify-out/GRAPH_REPORT.md) · [Graphe interactif](graphify-out/graph.html) · [Données JSON](graphify-out/graph.json) · [Manifeste](graphify-out/manifest.json)
 
 Télécharger `graph.html` avec **Download raw file** et l’ouvrir localement dans un navigateur. Cette analyse de la [V8.0.0](https://github.com/guispeed4262/HA-SmartEMS/commit/089df55ee9102786df06cff255ba95162a3c9f18) couvre le code, les tests et l’exemple YAML. Les relations inférées restent à vérifier.
+
+## Sources en 8.0.1
+
+En simulation, SmartEMS complète les sources EV si un seul connecteur compatible est identifiable. Les choix explicites restent prioritaires. Si l’armement est autorisé, sélectionner manuellement les sources EV. Les cinq paramètres Huawei sont sélectionnables en lecture seule. La carte distingue les mesures Huawei des limites SmartEMS. Une donnée indisponible ne signifie pas que le véhicule est débranché.

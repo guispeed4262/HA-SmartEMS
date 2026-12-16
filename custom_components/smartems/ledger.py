@@ -34,6 +34,8 @@ def add_interval(book, a, b):
         slot["hours"] += hours
         slot["pv"] += max(0,before)*hours
         slot["load"] += max(0,-before)*hours
+    if a.get("meter_source") != b.get("meter_source"):
+        return
     metrics = ev_finance([a,b])
     if not metrics["energy"] and not any((r.get("ev_power") or 0)>50 for r in (a,b)):
         return

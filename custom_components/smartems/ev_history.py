@@ -13,6 +13,8 @@ def ev_finance(samples):
             result["curve"].append({"time": row["time"], "power": row["ev_power"]})
     for a,b in zip(samples,samples[1:]):
         minutes = (datetime.fromisoformat(b["time"])-datetime.fromisoformat(a["time"])).total_seconds()/60
+        if a.get("meter_source") != b.get("meter_source"):
+            continue
         x,y = a.get("ev_energy"),b.get("ev_energy")
         if not 0 < minutes <= 2 or x is None or y is None or y < x:
             continue

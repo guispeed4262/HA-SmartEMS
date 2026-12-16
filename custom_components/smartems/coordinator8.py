@@ -37,13 +37,17 @@ def delayed(state, cmd, now, seconds):
 async def evaluate(m, data, local, live_only):
     c = m.config
     issues = list(data["missing_inputs"])+faults(m,local.astimezone(UTC))
+    ev_issues = [x for x in issues if x.startswith("ev_")]
+    issues = [x for x in issues if not x.startswith("ev_")]
     plug = m.state("ev_connected")
     connected = bool(plug and plug.state in ("on","B","C","D"))
     if c.get("ev_power") and (not plug or plug.state not in ("on","off","A","B","C","D")
                               or data.get("ev_power") is None or data["ev_power"]<0):
-        issues.append("Connexion ou puissance EV invalide")
+        ev_issues.append("Connexion ou puissance EV invalide")
     if c["goal_kwh"] and c.get("ev_power") and data.get("ev_energy") is None:
-        issues.append("Compteur EV absent")
+        ev_issues.append("Compteur EV absent")
+    if m.control.armed:
+        issues.extend(ev_issues)
     if issues:
         data.update(decision="insufficient_data",missing_inputs=issues)
         for event in data["events"]:
@@ -52,12 +56,15 @@ async def evaluate(m, data, local, live_only):
             await m.control.stop("Mesures indisponibles ou périmées")
         m.projection = {}
         return
-    left = goal(m,local,data,connected)
+    left = 0 if ev_issues else goal(m,local,data,connected)
     if not live_only or not m.projection:
         m.projection = plan(m.archive.days,local,c,data["soc"],m.is_peak_at,left)
     p = m.projection
-    cmd = dispatch(data,c,p,left,connected)
-    waiting = delayed(m.archive.runtime,cmd,local.timestamp(),c["strategy_delay_s"])
+    cmd = dispatch(data,c,p,left,connected and not ev_issues)
+    timing = cmd
+    if ev_issues and m.archive.runtime.get("active"):
+        timing = dict(cmd, mode=m.archive.runtime["active"][1], discharge_w=int(m.archive.runtime["active"][3]))
+    waiting = delayed(m.archive.runtime,timing,local.timestamp(),c["strategy_delay_s"])
 
     if m.control.armed and cmd["grid_w"] and (not p["trace"][0]["known"] or p["shortfall"]>0):
         issues.append("Couverture horaire insuffisante ou objectif irréalisable")
@@ -95,6 +102,9 @@ async def evaluate(m, data, local, live_only):
             e.update(decision=cmd["mode"],action=labels[cmd["mode"]],unit="A",target=cmd["ev_a"],
                      current=round(data["ev_power"]/c["watts_amp"],2),
                      reason=f"Surplus disponible {cmd['available_w']} W, objectif restant {left:.2f} kWh, départ {p['departure']}.")
+        if mod=="ev" and ev_issues:
+            e.update(status="blocked", action="Vérifier les sources EV", decision="insufficient_data",
+                     reason=" · ".join(ev_issues),target=None)
         if data.get("hold_confirmed") and mod!="solar":
             e["action"] = "Maintien temporaire à zéro"
         if issues:

@@ -257,16 +257,11 @@ class SmartEMSPanel extends HTMLElement {
       const rawPower = numeric(powerState);
       const watts = rawPower === null ? null : powerState.attributes?.unit_of_measurement === "kW" ? rawPower * 1000 : powerState.attributes?.unit_of_measurement === "W" ? rawPower : null;
       const stored = soc !== null && soc >= 0 && soc <= 100 && capacity > 0 ? capacity * soc / 100 : null;
-      const relatedBattery = suffix => {
-        const base = config.battery_soc;
-        if (!base) return null;
-        const prefix = base.replace(/_(etat_de_charge|state_of_capacity|state_of_charge|soc)$/, "");
-        if (prefix === base) return null;
-        return ["number","sensor","switch"].map(domain => states[domain + "." + prefix.split(".").slice(1).join(".") + "_" + suffix]).find(Boolean);
-      };
-      const minimum = relatedBattery("soc_minimum");
-      const maximum = relatedBattery("soc_maximum");
-      const minSoc = numeric(minimum);
+      const limits = this.data.sim_limits || {};
+      const source = key => states[config[key]];
+      const read = key => config[key] ? (numeric(source(key)) === null && ["unavailable","unknown",undefined].includes(source(key)?.state) ? "Indisponible · "+config[key] : display(source(key))) : "À sélectionner dans les options";
+      const minimum = numeric(source("soc_floor"));
+      const minSoc = minimum ?? limits.minimum_soc;
       const usable = stored !== null && minSoc !== null && minSoc >= 0 && minSoc <= 100 ? Math.max(0, stored - capacity * minSoc / 100) : null;
       const autonomy = usable !== null && watts < 0 ? usable * 1000 / -watts : null;
       const summary = document.createElement("smartems-battery-summary");
@@ -277,12 +272,14 @@ class SmartEMSPanel extends HTMLElement {
         ["Puissance", display(states[config.battery_power])],
         ["Capacité", this.data?.battery_capacity != null ? this.data.battery_capacity + " kWh" : "—"],
         ["Énergie stockée", fmt(stored, "kWh")],
-        ["Énergie utilisable", fmt(usable, "kWh")],
-        ["Autonomie à puissance constante", fmt(autonomy, "h")],
-        ["SOC minimum", display(minimum)], ["SOC maximum", display(maximum)],
-        ["Limite de charge", display(relatedBattery("puissance_maximale_de_charge"))],
-        ["Limite de décharge", display(relatedBattery("puissance_maximale_de_decharge"))],
-        ["Charge réseau", display(relatedBattery("charge_depuis_le_reseau"))],
+        [minimum == null ? "Énergie utilisable estimée (seuil EMS)" : "Énergie utilisable", fmt(usable, "kWh")],
+        ["Autonomie à puissance constante", watts === 0 ? "Au repos" : watts > 0 ? "En charge" : fmt(autonomy, "h")],
+        ["SOC minimum Huawei", read("soc_floor")], ["SOC maximum Huawei", read("soc_ceiling")],
+        ["Limite de charge Huawei", read("charge_limit")],
+        ["Limite de décharge Huawei", read("discharge_limit")],
+        ["Charge réseau Huawei", read("grid_enabled")],
+        ["Seuil EMS", fmt(limits.minimum_soc, "%")],
+        ["Plafonds EMS charge / décharge", fmt(limits.charge_kw,"kW")+" / "+fmt(limits.max_discharge_kw,"kW")],
         ["Pilotage", this.data.control.message],
       ]));
       return;
@@ -321,13 +318,17 @@ class SmartEMSPanel extends HTMLElement {
     };
     nav.append(picker);
     const latest = sessions[0];
+    const evRead = key => !config[key] ? "À configurer" : display(states[config[key]]) === "—" ? "Indisponible · "+config[key] : display(states[config[key]]);
+    const link = states[config.ev_connected]?.state;
+    const vehicle = ["A","off"].includes(link) ? "Débranché" : ["on","B","C","D"].includes(link) ? "Branché" : evRead("ev_connected");
     const cards = [
       nav, sessionBoard(this.data),
       section("État EV", [
-        ["Puissance", display(states[config.ev_power])], ["Compteur", display(states[config.ev_energy])],
-        ["Véhicule branché", display(states[config.ev_connected])],
+        ["Puissance", evRead("ev_power")], ["Compteur", evRead("ev_energy")],
+        ["Véhicule branché", vehicle],
         ["Remboursement actuel", Number.isFinite(live?.reimbursement) ? live.reimbursement+" €/kWh" : "—"],
         ["Décision", live?.events?.find(e=>e.module==="ev")?.action || "Configurer les sources EV"],
+        ["Sources EV automatiques", (this.data.detected || []).filter(k=>k.startsWith("ev_")).map(k=>config[k]).join(", ") || "Aucune"],
         ["Origine", "Répartition estimée au prorata des puissances observées"]
       ]),
       summary(this.loadedDate,daily), summary("Mois à cette date",periods?.month),
@@ -337,7 +338,7 @@ class SmartEMSPanel extends HTMLElement {
       && Boolean(states[id.replace(/_puissance$/, "_etat_evse")])
       && Boolean(states[id.replace(/_puissance$/, "_session")]));
     if (config.ev_power) {
-      const chosen = candidates.filter(id => id === config.ev_power);
+      const chosen = /^sensor\..+_connector_\d+_(puissance|power)$/.test(config.ev_power) ? [config.ev_power] : [];
       candidates.splice(0, candidates.length, ...chosen);
     }
     if (candidates.length !== 1) {
@@ -347,7 +348,7 @@ class SmartEMSPanel extends HTMLElement {
       ]), ...cards);
       return;
     }
-    const prefix = candidates[0].slice(7, -"_puissance".length);
+    const prefix = candidates[0].slice(7).replace(/_(puissance|power)$/, "");
     const get = (suffix, domain = "sensor") => states[domain + "." + prefix + "_" + suffix];
     const session = config.ev_session ? states[config.ev_session] : get("session");
     const attrs = session?.attributes || {};
@@ -358,21 +359,20 @@ class SmartEMSPanel extends HTMLElement {
       const parsed = new Date(value);
       return value && Number.isFinite(parsed.getTime()) ? parsed.toLocaleString("fr-BE", {timeZone: this._hass.config.time_zone}) : "—";
     };
-    const evse = get("etat_evse");
-    const evcc = get("etat_evcc");
-    const vehicle = evcc?.state === "A" ? "Débranché" : ["B", "C", "D"].includes(evcc?.state) ? "Branché" : "—";
+    const info = (key,suffix,domain) => config[key] ? evRead(key) : display(get(suffix,domain)) === "—" ? "Indisponible" : display(get(suffix,domain));
+    const fallback = numeric(session) === null && latest;
     box.replaceChildren(
       section("Recharge automobile · Smappee", [
-        ["MQTT", mqtt.length === 1 ? display(states[mqtt[0]]) : "—"], ["Véhicule", vehicle], ["État borne", display(evse)], ["État charge", display(get("etat_de_charge"))],
-        ["Puissance", display(get("puissance"))], ["Courant", display(get("courant"))],
-        ["Limite de courant", display(get("limite_de_courant_de_charge", "number"))],
-        ["Courant maximal", display(get("courant_maximal", "number"))],
-        ["Mode", display(get("mode_de_charge", "select"))],
-        ["Énergie cumulée", display(get("energie_importee"))],
+        ["MQTT", mqtt.length === 1 ? display(states[mqtt[0]]) : "—"], ["Véhicule", vehicle], ["État borne", info("ev_status","etat_evse")], ["État charge", info("ev_charge","etat_de_charge")],
+        ["Puissance", info("ev_power","puissance")], ["Courant", info("ev_current","courant")],
+        ["Limite de courant", info("ev_limit","limite_de_courant_de_charge", "number")],
+        ["Courant maximal", info("ev_max","courant_maximal", "number")],
+        ["Mode", info("ev_mode","mode_de_charge", "select")],
+        ["Énergie cumulée", info("ev_energy","energie_importee")],
       ]),
-      section("Dernière session", [
-        ["Énergie", display(session)], ["Début", date(attrs.session_started_at || attrs.from)],
-        ["Fin", date(attrs.session_ended_at || attrs.to)], ["Durée", attrs.duration_formatted],
+      section(fallback ? "Dernière session archivée" : "Dernière session", [
+        ["Énergie", fallback ? fmt(latest.energy,"kWh") : display(session) === "—" ? "Aucune donnée de session" : display(session)], ["Début", date(fallback ? latest.start : attrs.session_started_at || attrs.from)],
+        ["Fin", date(fallback ? latest.end : attrs.session_ended_at || attrs.to)], ["Durée", attrs.duration_formatted],
         ["État", attrs.status], ["Pilotage", this.data.control.message],
       ]),
       ...cards
