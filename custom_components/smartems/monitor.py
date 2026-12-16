@@ -149,7 +149,7 @@ class Monitor(DataUpdateCoordinator):
         from homeassistant.helpers import entity_registry as er
         registry = er.async_get(self.hass)
         found = resolve(self.hass.states.async_entity_ids(), self.explicit, registry.async_get)
-        if self.explicit.get("allow_pilot"):
+        if self.explicit.get("allow_pilot") and self.explicit.get("ev_mode_setting")=="real":
             found = {k:v for k,v in found.items() if k not in EV}
         if self.unsubscribe and self.detected == found:
             return

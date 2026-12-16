@@ -5,6 +5,7 @@ from homeassistant.helpers import selector
 
 from .const import DOMAIN
 from .sources import BATTERY
+from .modes import MODULES
 
 
 SOURCES = (
@@ -55,7 +56,15 @@ def schema(base, viewers=None):
         marker = vol.Required if key == "pv_1" else vol.Optional
         fields[marker(key, description={"suggested_value": base[key]} if base.get(key) else None)] = sensor
     fields[vol.Optional("ev_connected", description={"suggested_value": base["ev_connected"]} if base.get("ev_connected") else None)] = selector.EntitySelector(selector.EntitySelectorConfig(domain=["binary_sensor", "sensor"]))
-    for key, domain in (("link_ok","binary_sensor"),("apply_script","script"),("native_script","script"),("feedback",["sensor","input_text"])):
+    for module in MODULES:
+        key = module+"_mode_setting"
+        fields[vol.Required(key,default=base.get(key,"simulation"))] = selector.SelectSelector(
+            selector.SelectSelectorConfig(options=[
+                {"value":"disabled","label":"Désactivé"},
+                {"value":"simulation","label":"Simulation"},
+                {"value":"real","label":"Réel · armement requis"},
+            ],mode=selector.SelectSelectorMode.DROPDOWN))
+    for key, domain in (("ev_switch","switch"),("ev_current_limit","number"),("link_ok","binary_sensor"),("feedback",["sensor","input_text"])):
         fields[vol.Optional(key,description={"suggested_value":base[key]} if base.get(key) else None)] = selector.EntitySelector(selector.EntitySelectorConfig(domain=domain))
     for key in BATTERY:
         domain = "switch" if key=="grid_enabled" else "number"

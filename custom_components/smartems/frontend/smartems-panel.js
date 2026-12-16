@@ -183,7 +183,7 @@ class SmartEMSPanel extends HTMLElement {
         </section>
         <section><details open><summary>Chronologie des décisions SmartEMS</summary>
           <div class="controls"><label>Module <select id="audit-module"><option value="all">Tous les EMS</option><option value="battery">Battery EMS</option><option value="solar">Solar EMS</option><option value="ev">EV EMS</option></select></label></div>
-          <small>Une exécution requiert la confirmation du script local. Les projections solaires restent simulées.</small>
+          <small>Les commandes EV sont contrôlées par les mesures Smappee. Les projections solaires restent simulées.</small>
           <ul id="audit" style="list-style:none;padding:0"></ul></details></section><section><details><summary>Blocages et erreurs <span id="audit-error-count"></span></summary><ul id="audit-errors" style="list-style:none;padding:0"></ul></details></section>
         </div>
       </main>`;
@@ -224,6 +224,15 @@ class SmartEMSPanel extends HTMLElement {
     else if (this.data && ["ev", "battery"].includes(page)) this.showEnergyDetails(page);
     else if (this.data && page === "plan") renderPlan(this);
     else if (this.data) showHuawei(this, page);
+  }
+
+  moduleStatus(key) {
+    const control = this.data.control;
+    const mode = control.modes?.[key];
+    if (mode==="disabled") return "Désactivé";
+    if (mode!=="real") return "Simulation";
+    if (control.armed) return "Réel · armé";
+    return control.dirty ? "Vérifier le retour" : "Simulation · réel non armé";
   }
 
   showEnergyDetails(page) {
@@ -280,7 +289,7 @@ class SmartEMSPanel extends HTMLElement {
         ["Charge réseau Huawei", read("grid_enabled")],
         ["Seuil EMS", fmt(limits.minimum_soc, "%")],
         ["Plafonds EMS charge / décharge", fmt(limits.charge_kw,"kW")+" / "+fmt(limits.max_discharge_kw,"kW")],
-        ["Pilotage", this.data.control.message],
+        ["Pilotage", this.moduleStatus("battery")],
       ]));
       return;
     }
@@ -327,7 +336,7 @@ class SmartEMSPanel extends HTMLElement {
         ["Puissance", evRead("ev_power")], ["Compteur", evRead("ev_energy")],
         ["Véhicule branché", vehicle],
         ["Remboursement actuel", Number.isFinite(live?.reimbursement) ? live.reimbursement+" €/kWh" : "—"],
-        ["Décision", live?.events?.find(e=>e.module==="ev")?.action || "Configurer les sources EV"],
+        ["Pilotage", this.moduleStatus("ev")], ["Décision", this.data.control.modes?.ev==="disabled" ? "Désactivé" : live?.events?.find(e=>e.module==="ev")?.action || "Configurer les sources EV"],
         ["Sources EV automatiques", (this.data.detected || []).filter(k=>k.startsWith("ev_")).map(k=>config[k]).join(", ") || "Aucune"],
         ["Origine", "Répartition estimée au prorata des puissances observées"]
       ]),
@@ -373,7 +382,7 @@ class SmartEMSPanel extends HTMLElement {
       section(fallback ? "Dernière session archivée" : "Dernière session", [
         ["Énergie", fallback ? fmt(latest.energy,"kWh") : display(session) === "—" ? "Aucune donnée de session" : display(session)], ["Début", date(fallback ? latest.start : attrs.session_started_at || attrs.from)],
         ["Fin", date(fallback ? latest.end : attrs.session_ended_at || attrs.to)], ["Durée", attrs.duration_formatted],
-        ["État", attrs.status], ["Pilotage", this.data.control.message],
+        ["État", attrs.status], ["Pilotage", this.moduleStatus("ev")],
       ]),
       ...cards
     );
@@ -441,7 +450,7 @@ class SmartEMSPanel extends HTMLElement {
       this.$("panel-access").hidden = true;
       if (this.consumptionCard) this.consumptionCard.history = result;
       this.loadedDate = date;
-      this.$("pilot-status").textContent = result.control.armed ? "PILOTAGE ARMÉ" : result.control.dirty ? "Retour natif à vérifier" : "Simulation";
+      this.$("pilot-status").textContent = (result.control.dirty && !result.control.armed ? "⚠ Retour à vérifier · " : "") + ["EV "+this.moduleStatus("ev"),"Batterie "+this.moduleStatus("battery"),"Solaire "+this.moduleStatus("solar")].join(" | ");
       if (["ev", "battery"].includes(this.page)) this.showEnergyDetails(this.page);
       else if (this.page === "plan") renderPlan(this);
       else if (firstLoad && this.page && !["forecast", "roof"].includes(this.page)) showHuawei(this, this.page);

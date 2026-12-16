@@ -39,9 +39,7 @@
           "ev_limit_w": "Plafond EV (W)",
           "strategy_delay_s": "Temporisation des stratégies (s)",
           "link_ok": "État de la liaison Modbus",
-          "apply_script": "Script de pilotage avec expiration",
-          "native_script": "Script de retour natif",
-          "feedback": "Confirmation des commandes",
+          "feedback": "Confirmation des scripts batterie / solaire",
           "efficiency_pct": "Rendement aller-retour (%)",
           "charge_kw": "Charge batterie maximale (kW)",
           "inverter_kw": "Limite onduleur batterie (kW)",
@@ -61,7 +59,12 @@
           "soc_ceiling": "Huawei · SOC maximum (lecture)",
           "charge_limit": "Huawei · Limite de charge (lecture)",
           "discharge_limit": "Huawei · Limite de décharge (lecture)",
-          "grid_enabled": "Huawei · Charge réseau (lecture)"
+          "grid_enabled": "Huawei · Charge réseau (lecture)",
+          "ev_mode_setting": "Mode EV · Smappee",
+          "battery_mode_setting": "Mode batterie",
+          "solar_mode_setting": "Mode solaire · surplus",
+          "ev_switch": "Smappee · Charge EVCC (marche / pause)",
+          "ev_current_limit": "Smappee · Limite de courant de charge (A)"
         }
       }
     },
@@ -114,9 +117,7 @@
           "ev_limit_w": "Plafond EV (W)",
           "strategy_delay_s": "Temporisation des stratégies (s)",
           "link_ok": "État de la liaison Modbus",
-          "apply_script": "Script de pilotage avec expiration",
-          "native_script": "Script de retour natif",
-          "feedback": "Confirmation des commandes",
+          "feedback": "Confirmation des scripts batterie / solaire",
           "efficiency_pct": "Rendement aller-retour (%)",
           "charge_kw": "Charge batterie maximale (kW)",
           "inverter_kw": "Limite onduleur batterie (kW)",
@@ -136,7 +137,12 @@
           "soc_ceiling": "Huawei · SOC maximum (lecture)",
           "charge_limit": "Huawei · Limite de charge (lecture)",
           "discharge_limit": "Huawei · Limite de décharge (lecture)",
-          "grid_enabled": "Huawei · Charge réseau (lecture)"
+          "grid_enabled": "Huawei · Charge réseau (lecture)",
+          "ev_mode_setting": "Mode EV · Smappee",
+          "battery_mode_setting": "Mode batterie",
+          "solar_mode_setting": "Mode solaire · surplus",
+          "ev_switch": "Smappee · Charge EVCC (marche / pause)",
+          "ev_current_limit": "Smappee · Limite de courant de charge (A)"
         }
       }
     },

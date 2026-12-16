@@ -120,7 +120,7 @@ class Guard(unittest.IsolatedAsyncioTestCase):
         async def service(domain,name,values,blocking):
             self.calls.append(name)
             self.states["feedback"].state=values["request_id"]
-        self.m=NS(config=cfg,state=self.states.get,latest={},hass=NS(services=NS(async_call=service)),
+        self.m=NS(config=dict(cfg,battery_mode_setting="real"),state=self.states.get,latest={},hass=NS(services=NS(async_call=service,has_service=lambda *args:True)),
             archive=NS(days={},runtime={}),projection={},is_peak_at=peak,number=lambda k,u:1800 if k=="ev_power" else 0)
         self.store=NS(async_save=AsyncMock(),async_load=AsyncMock(return_value={}))
         self.c=self.m.control=Control(self.m,self.store)
@@ -141,7 +141,7 @@ class Guard(unittest.IsolatedAsyncioTestCase):
         self.m.config = dict(cfg,allow_pilot=False)
         with self.assertRaises(ValueError):
             await self.c.arm()
-        await self.c.apply({"ev_a":0},[],True)
+        await self.c.apply({"ev_a":0,"discharge_w":0,"grid_w":0,"target_soc":5},[],True)
         self.assertFalse(self.calls)
 
     async def test_stale(self):
@@ -153,9 +153,9 @@ class Guard(unittest.IsolatedAsyncioTestCase):
 
     async def test_arm_stop(self):
         await self.c.arm()
-        self.assertEqual(await self.c.apply({"ev_a":0},[],True),"executed")
+        self.assertEqual(await self.c.apply({"ev_a":0,"discharge_w":0,"grid_w":0,"target_soc":5},[],True),"executed")
         await self.c.stop()
-        self.assertEqual(self.calls,["act","native"])
+        self.assertEqual(self.calls,["smartems_battery_apply","smartems_battery_native"])
         self.assertFalse(self.c.armed)
         self.assertFalse(self.c.dirty)
 
@@ -170,17 +170,17 @@ class Guard(unittest.IsolatedAsyncioTestCase):
     async def test_failure(self):
         await self.c.arm()
         self.m.hass.services.async_call=AsyncMock(side_effect=TimeoutError)
-        self.assertEqual(await self.c.apply({"ev_a":0},[],True),"blocked")
+        self.assertEqual(await self.c.apply({"ev_a":0,"discharge_w":0,"grid_w":0,"target_soc":5},[],True),"blocked")
         self.assertFalse(self.c.armed)
         self.assertTrue(self.c.dirty)
         self.assertEqual(self.m.hass.services.async_call.await_count,2)
 
     async def test_modbus(self):
         await self.c.arm()
-        await self.c.apply({"ev_a":0},[],True)
+        await self.c.apply({"ev_a":0,"discharge_w":0,"grid_w":0,"target_soc":5},[],True)
         self.states["link_ok"].state="off"
         self.assertEqual(await self.c.apply({},faults(self.m,self.now),False),"blocked")
-        self.assertEqual(self.calls,["act","native"])
+        self.assertEqual(self.calls,["smartems_battery_apply","smartems_battery_native"])
 
 if __name__=="__main__":
     unittest.main()

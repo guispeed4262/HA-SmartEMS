@@ -3,6 +3,8 @@ import asyncio
 from datetime import datetime, UTC
 from uuid import uuid4
 from .engine import finite
+from .ev_driver import EVDriver
+from .modes import selected
 
 
 def faults(m, now):
@@ -34,35 +36,56 @@ class Control:
     def __init__(self, m, store):
         self.m = m
         self.store = store
-        self.armed = False
-        self.dirty = False
+        self.armed = self.dirty = False
         self.message = "Simulation"
         self.last = None
         self.lock = asyncio.Lock()
+        self.ev = EVDriver(m)
+        self.scope = ()
+        self.pending = {}
+        self.watchdog = None
 
     def ready(self):
         c = self.m.config
-        return (c.get("allow_pilot",False) and all(c.get(k) for k in ("apply_script","native_script","feedback","link_ok"))
-                and c["apply_script"] != c["native_script"]
-                and c["charge_kw"]<=c["inverter_kw"] and c["max_discharge_kw"]<=c["inverter_kw"])
+        scope = selected(c)
+        if not c.get("allow_pilot") or not scope:
+            return False
+        if "ev" in scope and not self.ev.ready():
+            return False
+        if "battery" in scope and (not c.get("link_ok") or max(c["charge_kw"],c["max_discharge_kw"])>c["inverter_kw"]):
+            return False
+        for module in scope:
+            if module=="ev":
+                continue
+            if not c.get("feedback") or not all(self.m.hass.services.has_service("script",f"smartems_{module}_{action}") for action in ("apply","native")):
+                return False
+        return True
 
     async def start(self):
-        self.dirty = bool((await self.store.async_load() or {}).get("dirty"))
+        saved = await self.store.async_load() or {}
+        self.dirty = bool(saved.get("dirty"))
         if self.dirty:
-            self.message = "Incident précédent : retour natif à confirmer avant réarmement"
+            self.pending = saved.get("pending") or {"legacy":None}
+            self.ev.original = saved.get("original")
+            self.message = "Retour à vérifier avant réarmement"
+
+    async def save(self):
+        self.dirty = bool(self.pending)
+        await self.store.async_save(dict(dirty=self.dirty,pending=dict(self.pending),original=self.ev.original))
 
     async def arm(self):
         async with self.lock:
             if self.dirty or self.armed or not self.ready() or faults(self.m,datetime.now(UTC)) or self.m.latest.get("missing_inputs"):
-                raise ValueError("Vérifier mesures, liaison, scripts et acquittement")
+                raise ValueError("Vérifier les modes, les mesures et les actionneurs")
+            self.scope = selected(self.m.config)
+            self.ev.original = self.ev.current() if "ev" in self.scope else None
             self.armed = True
-            self.message = "Armé · attente du prochain relevé"
+            self.message = "Armé · "+", ".join(self.scope)
 
-    async def send(self, key, values):
-        script = self.m.config[key]
+    async def send(self, module, action, values):
         token = uuid4().hex
         async with asyncio.timeout(15):
-            await self.m.hass.services.async_call("script", script.split(".",1)[1],
+            await self.m.hass.services.async_call("script",f"smartems_{module}_{action}",
                 dict(values,request_id=token),blocking=True)
             while True:
                 feedback = self.m.state("feedback")
@@ -70,19 +93,35 @@ class Control:
                     return
                 await asyncio.sleep(.25)
 
+    def expire(self):
+        if self.armed:
+            self.m.hass.async_create_task(self.stop("Expiration des consignes"))
+
     async def restore(self, reason):
         self.armed = False
+        if self.watchdog:
+            self.watchdog.cancel()
+            self.watchdog = None
         self.last = None
         self.message = reason
-        if not self.dirty:
+        if not self.pending:
             return
-        try:
-            await self.send("native_script",{})
-            await self.store.async_save({"dirty":False})
-            self.dirty = False
-            self.message += " · retour natif confirmé"
-        except Exception:
-            self.message += " · ÉCHEC retour natif, vérifier les équipements"
+        for module, identity in list(self.pending.items()):
+            # Never reroute a prior incident through the current selection.
+            if module not in selected(self.m.config):
+                continue
+            try:
+                if module=="ev":
+                    if identity != self.ev.identity():
+                        continue
+                    await self.ev.restore()
+                else:
+                    await self.send(module,"native",{})
+                del self.pending[module]
+            except Exception:
+                continue
+        await self.save()
+        self.message += (" · ÉCHEC retour : "+", ".join(self.pending)) if self.dirty else " · arrêt confirmé"
 
     async def stop(self, reason="Arrêt manuel"):
         self.armed = False
@@ -95,25 +134,42 @@ class Control:
         async with self.lock:
             if not self.armed:
                 return "simulated"
-            if issues or not command or not self.ready():
-                await self.restore("Blocage : "+", ".join(issues or ["consigne absente"]))
+            if issues or not command or not self.ready() or self.scope!=selected(self.m.config):
+                await self.restore("Blocage : "+", ".join(issues or ["consigne ou source invalide"]))
                 return "blocked"
             if not tick:
-                if not self.last or not any(command[k] < self.last[k] for k in ("ev_a","discharge_w","grid_w")):
+                keys = [k for k,module in (("ev_a","ev"),("grid_w","battery"),("discharge_w","battery"),("surplus_w","solar")) if module in self.scope]
+                if not self.last or not any(command[k]<self.last[k] for k in keys):
                     return "simulated"
-                # Between ticks only decrease limits. Do not start a new load.
                 command = dict(command)
-                for k in ("ev_a","discharge_w","grid_w"):
+                for k in keys:
                     command[k] = min(command[k],self.last[k])
             try:
-                if not self.dirty:
-                    await self.store.async_save({"dirty":True})
-                    self.dirty = True
+                if not self.watchdog:
+                    self.watchdog = asyncio.get_running_loop().call_later(90,self.expire)
+                for module in self.scope:
+                    if not self.armed:
+                        return "blocked"
+                    if module not in self.pending:
+                        self.pending[module] = self.ev.identity() if module=="ev" else True
+                        await self.save()
+                    if not self.armed:
+                        return "blocked"
+                    if module=="ev":
+                        await self.ev.charge(command["ev_a"],lambda:self.armed)
+                    elif module=="battery":
+                        await self.send(module,"apply",dict(lease_s=90,grid_w=command["grid_w"],
+                            discharge_w=command["discharge_w"],target_soc=command["target_soc"]))
+                    else:
+                        await self.send(module,"apply",dict(lease_s=90,surplus_w=command["surplus_w"]))
                 if not self.armed:
                     return "blocked"
-                await self.send("apply_script",dict(command,lease_s=90))
                 self.last = command
-                self.message = "Commande confirmée"
+                self.message = "Confirmé · "+", ".join(self.scope)
+                if tick:
+                    if self.watchdog:
+                        self.watchdog.cancel()
+                    self.watchdog = asyncio.get_running_loop().call_later(90,self.expire)
                 return "executed"
             except Exception:
                 await self.restore("Consigne non confirmée")

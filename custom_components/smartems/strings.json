@@ -39,9 +39,7 @@
           "ev_limit_w": "EV limit (W)",
           "strategy_delay_s": "Strategy delay (s)",
           "link_ok": "Link ok",
-          "apply_script": "Apply script",
-          "native_script": "Native script",
-          "feedback": "Feedback",
+          "feedback": "Battery / solar script acknowledgement",
           "efficiency_pct": "Efficiency pct",
           "charge_kw": "Charge kw",
           "inverter_kw": "Inverter kw",
@@ -61,7 +59,12 @@
           "soc_ceiling": "Huawei · soc ceiling (read only)",
           "charge_limit": "Huawei · charge limit (read only)",
           "discharge_limit": "Huawei · discharge limit (read only)",
-          "grid_enabled": "Huawei · grid enabled (read only)"
+          "grid_enabled": "Huawei · grid enabled (read only)",
+          "ev_mode_setting": "EV mode",
+          "battery_mode_setting": "Battery mode",
+          "solar_mode_setting": "Solar surplus mode",
+          "ev_switch": "Smappee EVCC charging switch",
+          "ev_current_limit": "Smappee charging current limit (A)"
         }
       }
     },
@@ -114,9 +117,7 @@
           "ev_limit_w": "EV limit (W)",
           "strategy_delay_s": "Strategy delay (s)",
           "link_ok": "Link ok",
-          "apply_script": "Apply script",
-          "native_script": "Native script",
-          "feedback": "Feedback",
+          "feedback": "Battery / solar script acknowledgement",
           "efficiency_pct": "Efficiency pct",
           "charge_kw": "Charge kw",
           "inverter_kw": "Inverter kw",
@@ -136,7 +137,12 @@
           "soc_ceiling": "Huawei · soc ceiling (read only)",
           "charge_limit": "Huawei · charge limit (read only)",
           "discharge_limit": "Huawei · discharge limit (read only)",
-          "grid_enabled": "Huawei · grid enabled (read only)"
+          "grid_enabled": "Huawei · grid enabled (read only)",
+          "ev_mode_setting": "EV mode",
+          "battery_mode_setting": "Battery mode",
+          "solar_mode_setting": "Solar surplus mode",
+          "ev_switch": "Smappee EVCC charging switch",
+          "ev_current_limit": "Smappee charging current limit (A)"
         }
       }
     },

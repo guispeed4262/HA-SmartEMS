@@ -1,11 +1,11 @@
-# HA SmartEMS 8.0
+# HA SmartEMS 8.1
 
 **Démarrage en simulation, y compris après redémarrage.** Aucune commande Huawei ou Smappee en simulation. La consultation facultative du cache Solcast utilise un service de lecture. Les scripts de commande sont facultatifs et extérieurs à l’installation HACS.
 
 ## Installation HACS
 
 1. Dans **HACS → Dépôts personnalisés**, ajouter `https://github.com/guispeed4262/HA-SmartEMS`, catégorie **Intégration**.
-2. Télécharger la version de la branche `main` (8.0.1) et redémarrer Home Assistant.
+2. Télécharger la version de la branche `main` (8.1.0) et redémarrer Home Assistant.
 3. Dans **Paramètres → Appareils et services → Ajouter une intégration**, sélectionner **HA SmartEMS**. Une installation SmartEMS existante se configure via ses options.
 4. Ouvrir **SmartEMS** dans la barre latérale avec un compte administrateur.
 
@@ -63,14 +63,25 @@ L’onglet **Panneaux** charge la carte personnalisée Toiture à partir de la c
 - Recharge EV distingue les sessions déclarées par la borne et les sessions reconstituées à partir des intervalles du compteur et de la puissance (> 50 W). Les pauses peuvent séparer les sessions. Courbe sur la date sélectionnée, export CSV des sessions jusqu’à cette date. Intervalles de plus de deux minutes et remises à zéro exclus. L’intervalle de minuit est imputé au nouveau jour. Les parts PV, batterie, HP et HC sont estimées. Coût partiel avec manque à gagner sur injection. Solde masqué si une part reste non valorisée.
 - Les bilans batterie utilisent les puissances observées et un scénario sans batterie sur les intervalles disponibles, dans les 365 jours conservés. Le gain et la fraction du coût récupérée sont des estimations. Les cycles équivalents et la fraction des cycles de référence ne mesurent pas le SOH. Le rejeu par jour agrège le flux hors batterie par quart d’heure, au SOC minimum initial, avec hypothèse de puissance 0,5 C plafonnée par l’onduleur. Les archives V7 déjà réduites à l’heure ne permettent pas de recréer les courbes minute. Les lacunes ne sont pas interpolées.
 
-### Pilotage facultatif réservé aux administrateurs
+### Pilotage indépendant en 8.1
 
-La simulation se suffit à elle-même. Le [package d’exemple](examples/smartems_adapter.yaml) montre un adaptateur local avec commandes en W/A, retour d’état et expiration. Il contient des identifiants fictifs. Il suppose des entités compatibles, notamment un véritable interrupteur de suspension EV et une commande effective de charge réseau. Vérifier les unités, les limites, le mode natif et la sémantique de ces entités sur son installation. Un simple réglage d’autorisation réseau ne garantit pas une charge forcée. Ne pas activer un adaptateur non validé.
+Chaque module dispose des choix Désactivé, Simulation et Réel. Les sélections persistent, l’armement est perdu au redémarrage ou au rechargement. Par défaut les trois moteurs simulent. Désactivé retire les décisions et les commandes de ce module. Les mesures et projections restent disponibles.
 
-- Configurer le capteur binaire de liaison Modbus et un retour de confirmation sensor ou input_text. Deux scripts distincts sont requis. Le premier reçoit request_id, lease_s (90), ev_a, discharge_w, grid_w, target_soc, mode, strategy et available_w. Le second reçoit request_id et doit suspendre l’EV, désactiver la charge réseau et rétablir les réglages natifs validés. Chaque script publie le jeton uniquement après vérification des états. L’exemple utilise script.smartems_apply, script.smartems_native et input_text.smartems_ack.
-- Autorisation dans les options puis bouton **Armer le pilotage réel** sur l’appareil SmartEMS. Chaque redémarrage ou rechargement exige un nouvel armement. Le bouton **Arrêt et retour natif** met fin au pilotage. Un retour en échec bloque le réarmement. Après une coupure, vérifier les équipements puis utiliser ce bouton pour confirmer la restauration si une commande est restée en attente.
-- Les mesures trop anciennes, une liaison en défaut ou une confirmation manquante (15 s) désarment le pilote et déclenchent une tentative de restauration si une commande a été engagée. Les baisses de limite peuvent être appliquées entre deux relevés. Pendant une transition temporisée, le pilote demande des limites nulles. En mode simulation aucune consigne n’est transmise.
-- Le minuteur de l’exemple dépend de HA et ne peut pas intervenir pendant un arrêt complet de HA ou une coupure réseau. Prévoir une expiration autonome côté équipement avant emploi réel. Les états rapportés par l’intégration ne constituent pas une mesure indépendante de l’application physique.
+#### EV seul avec Smappee
+
+1. Dans les options, laisser batterie et solaire en Simulation. Choisir Réel pour EV. Sélectionner explicitement Puissance, Énergie importée, Session et État EVCC du connecteur.
+2. Choisir les entités **Charge EVCC** (switch) et **Limite de courant de charge** (number en A) du même connecteur Smappee EV. Ne pas utiliser Courant maximal. Les identifiants du registre, les plages en A et le pas du réglage sont vérifiés. Aucune commande ne passe par un script dans cette configuration. Le retour des scripts et le témoin Modbus sont facultatifs pour EV seul.
+3. Vérifier la puissance par ampère, le minimum et le plafond du connecteur. En solaire seul, le courant dépend du surplus mesuré. Pour autoriser un complément réseau, désactiver solaire seul et renseigner l’énergie à ajouter et le départ. Éviter les automatismes concurrents.
+4. Autoriser l’armement dans les options, enregistrer, puis vérifier les trois modes dans le bandeau. Le bouton administrateur **Armer le pilotage réel** engage tous les modules explicitement réglés sur Réel. La première évaluation peut démarrer ou suspendre immédiatement la recharge. Vérifier sur place avant tout usage autonome.
+5. Le bouton **Arrêt et retour natif** désarme tous les modules. Pour EV, il demande la pause puis restaure la limite de courant initiale après confirmation, sans relancer la voiture. Après un incident, conserver le même connecteur et le même mode pour réessayer l’arrêt.
+
+Le commutateur indique une intention. Une transition exige aussi un nouveau relevé de puissance (seuil 50 W, délai 25 s). Un véhicule plein ou une télémétrie lente peuvent entraîner un défaut. Si la batterie débite plus de 100 W, EV seul demande une pause. Cette réaction dépend des relevés et ne garantit pas une absence de prélèvement sur la batterie. Les données Huawei restent nécessaires en lecture. Les défauts de mesure ou d’acquittement déclenchent une tentative d’arrêt. Un délai de 90 s surveille le renouvellement des commandes tant que Home Assistant fonctionne. Une panne de HA ou de la liaison peut empêcher la pause. Vérifier alors directement l’état de la borne.
+
+#### Autres modules et migration
+
+L’ancien exemple global 8.0 mélange les actionneurs et ne doit pas servir pour le pilotage indépendant. Désarmer et vérifier le retour natif avant migration. Les anciens scripts globaux ne sont plus appelés. En cas de retour 8.0 resté non confirmé, l’armement est bloqué et nécessite une récupération manuelle.
+
+Le réel batterie ou solaire exige des scripts locaux dédiés, absents par défaut, et une entité de confirmation partagée. Les scripts script.smartems_battery_apply et script.smartems_battery_native ne doivent piloter que la batterie. Le premier reçoit discharge_w, grid_w et target_soc. La batterie requiert également un témoin de liaison Modbus. Les scripts script.smartems_solar_apply et script.smartems_solar_native sont réservés au surplus solaire en W (surplus_w), sans commande de batterie ni de borne. Chaque application reçoit lease_s=90. Chaque script reçoit request_id et doit publier ce jeton en moins de 15 s après contrôle de l’état. Prévoir une expiration autonome côté équipement. Ne pas armer les modules dont les scripts n’ont pas été validés.
 
 ### Vérifications
 
@@ -84,4 +95,4 @@ Télécharger `graph.html` avec **Download raw file** et l’ouvrir localement d
 
 ## Sources en 8.0.1
 
-En simulation, SmartEMS complète les sources EV si un seul connecteur compatible est identifiable. Les choix explicites restent prioritaires. Si l’armement est autorisé, sélectionner manuellement les sources EV. Les cinq paramètres Huawei sont sélectionnables en lecture seule. La carte distingue les mesures Huawei des limites SmartEMS. Une donnée indisponible ne signifie pas que le véhicule est débranché.
+En simulation, SmartEMS complète les sources EV si un seul connecteur compatible est identifiable. Les choix explicites restent prioritaires. Si le mode EV réel et l’armement sont autorisés, sélectionner manuellement les sources EV. Les cinq paramètres Huawei sont sélectionnables en lecture seule. La carte distingue les mesures Huawei des limites SmartEMS. Une donnée indisponible ne signifie pas que le véhicule est débranché.
