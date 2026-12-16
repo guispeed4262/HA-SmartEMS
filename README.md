@@ -75,3 +75,9 @@ La simulation se suffit à elle-même. Le [package d’exemple](examples/smartem
 ### Vérifications
 
 Depuis la racine, lancer `python -m unittest discover -s tests` puis `node tests/panel-unit.cjs`. Le test facultatif `node tests/panel-v8.cjs` requiert Playwright et Chromium. Les doublures de HA et du navigateur ne valident pas la compatibilité avec une installation réelle.
+
+## Architecture de SmartEMS
+
+[Rapport Graphify](graphify-out/GRAPH_REPORT.md) · [Graphe interactif](graphify-out/graph.html) · [Données JSON](graphify-out/graph.json) · [Manifeste](graphify-out/manifest.json)
+
+Télécharger `graph.html` avec **Download raw file** et l’ouvrir localement dans un navigateur. Cette analyse de la [V8.0.0](https://github.com/guispeed4262/HA-SmartEMS/commit/089df55ee9102786df06cff255ba95162a3c9f18) couvre le code, les tests et l’exemple YAML. Les relations inférées restent à vérifier.
